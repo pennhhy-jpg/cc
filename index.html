@@ -1802,7 +1802,7 @@
               <div id="posBarFree" class="h-full bg-emerald-200 transition-all" style="width: 35%" title="剩余可用机动仓"></div>
             </div>
             <div class="grid grid-cols-3 gap-2 text-[11px] tabular-nums">
-              <div><span class="inline-block w-2 h-2 rounded-full bg-slate-700 mr-1"></span>锁死底仓：<strong id="posLockText">6,500股</strong></div>
+              <div><span class="inline-block w-2 h-2 rounded-full bg-slate-700 mr-1"></span>锁死底仓：<strong id="posLockText">0股</strong></div>
               <div><span class="inline-block w-2 h-2 rounded-full bg-blue-500 mr-1"></span>本次动用：<strong id="posUseText">0股</strong></div>
               <div><span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></span>备用金占比：<strong id="posCashPct">0%</strong></div>
             </div>
@@ -4488,7 +4488,7 @@
           <div class="flex items-center gap-2 flex-wrap text-xs">
             <label class="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700">
               <span class="text-slate-300">账户可用现金(¥):</span>
-              <input id="pfCashInput" type="number" step="10000" min="0" value="500000" class="w-28 px-2 py-0.5 rounded bg-slate-950 border border-cyan-500/50 text-cyan-200 font-extrabold tabular-nums text-right" />
+              <input id="pfCashInput" type="number" step="10000" min="0" value="0" class="w-28 px-2 py-0.5 rounded bg-slate-950 border border-cyan-500/50 text-cyan-200 font-extrabold tabular-nums text-right" />
             </label>
             <label class="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-700">
               <span class="text-slate-300">对标仓位:</span>
@@ -4719,7 +4719,7 @@
           code: '688008', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'large', floatCapYi: 1613, flowScaleYi: 0.8, name: '澜起科技', market: 'SH', secid: '1.688008',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-24盘中)：¥142.86 (+8.06%) · 52周 ¥112.00–¥332.90',
-          defaultCost: 184.00, defaultShares: 10000, defaultPrice: 142.86, defaultCash: 500000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 142.86, defaultCash: 0,
           defaultTarget: 155.00, pyrPrices: [123.00, 112.00, 100.00], gridLow: 110.00, gridHigh: 184.00,
           tShares: 1000, gridQty: 500, marginFlow: -1.6
         },
@@ -4727,7 +4727,7 @@
           code: '301095', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 104, flowScaleYi: 0.18, name: '广立微', market: 'SZ', secid: '0.301095',
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (2026-11-24盘中)：¥62.33 (+5.02%) · 近期波动 ¥55.00–¥62.33',
-          defaultCost: 59.35, defaultShares: 2000, defaultPrice: 62.33, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 62.33, defaultCash: 0,
           defaultTarget: 55.00, pyrPrices: [56.00, 52.50, 48.00], gridLow: 48.00, gridHigh: 68.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
@@ -4735,7 +4735,7 @@
           code: '300476', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'large', floatCapYi: 1000, flowScaleYi: 0.8, name: '胜宏科技', market: 'SZ', secid: '0.300476',
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (2026-11-24盘中)：¥132.03 (+14.71%) · 52周 ¥105.00–¥402.60',
-          defaultCost: 115.10, defaultShares: 1000, defaultPrice: 132.03, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 132.03, defaultCash: 0,
           defaultTarget: 105.00, pyrPrices: [108.00, 102.00, 95.00], gridLow: 98.00, gridHigh: 145.00,
           tShares: 300, gridQty: 200, marginFlow: 0.0
         },
@@ -4743,7 +4743,7 @@
           code: '688127', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 165, flowScaleYi: 0.18, name: '蓝特光学', market: 'SH', secid: '1.688127',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-24盘中)：¥41.70 (+7.47%) · 科创板光学元件',
-          defaultCost: 40.24, defaultShares: 3000, defaultPrice: 41.70, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 41.70, defaultCash: 0,
           defaultTarget: 37.50, pyrPrices: [38.00, 35.50, 33.00], gridLow: 34.00, gridHigh: 48.00,
           tShares: 600, gridQty: 300, marginFlow: 0.0
         },
@@ -4751,7 +4751,7 @@
           code: '600246', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 200, flowScaleYi: 0.22, name: '万通发展', market: 'SH', secid: '1.600246',
           board: '沪市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (近期参考行情)：¥10.05 · 沪市主板',
-          defaultCost: 10.05, defaultShares: 10000, defaultPrice: 10.05, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 10.05, defaultCash: 0,
           defaultTarget: 9.40, pyrPrices: [9.50, 8.90, 8.20], gridLow: 8.50, gridHigh: 12.00,
           tShares: 2000, gridQty: 1000, marginFlow: 0.0
         },
@@ -4759,7 +4759,7 @@
           code: '688120', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'large', floatCapYi: 1048, flowScaleYi: 0.65, name: '华海清科', market: 'SH', secid: '1.688120',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23收盘)：¥204.50 (-3.57%) · 当日开 ¥207.00 / 高 ¥211.41',
-          defaultCost: 204.50, defaultShares: 1000, defaultPrice: 204.50, defaultCash: 200000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 204.50, defaultCash: 0,
           defaultTarget: 190.00, pyrPrices: [195.00, 185.00, 172.00], gridLow: 175.00, gridHigh: 240.00,
           tShares: 200, gridQty: 200, marginFlow: 0.0
         },
@@ -4767,7 +4767,7 @@
           code: '688041', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'large', floatCapYi: 1800, flowScaleYi: 0.9, name: '海光信息', market: 'SH', secid: '1.688041',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23参考)：¥164.00 · 52周 ¥156.05–¥395.17',
-          defaultCost: 164.00, defaultShares: 1000, defaultPrice: 164.00, defaultCash: 200000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 164.00, defaultCash: 0,
           defaultTarget: 152.00, pyrPrices: [156.00, 145.00, 132.00], gridLow: 140.00, gridHigh: 200.00,
           tShares: 200, gridQty: 200, marginFlow: 0.0
         },
@@ -4775,7 +4775,7 @@
           code: '688172', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'mid', floatCapYi: 420, flowScaleYi: 0.35, name: '燕东微', market: 'SH', secid: '1.688172',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-21参考)：¥35.90 · 52周 ¥22.54–¥90.00',
-          defaultCost: 35.90, defaultShares: 3000, defaultPrice: 35.90, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 35.90, defaultCash: 0,
           defaultTarget: 33.50, pyrPrices: [34.00, 31.80, 29.50], gridLow: 30.00, gridHigh: 42.00,
           tShares: 600, gridQty: 300, marginFlow: 0.0
         },
@@ -4783,7 +4783,7 @@
           code: '688222', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 108, flowScaleYi: 0.18, name: '成都先导', market: 'SH', secid: '1.688222',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (近期参考)：¥26.88 · 52周 ¥21.46–¥47.58',
-          defaultCost: 26.88, defaultShares: 4000, defaultPrice: 26.88, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 26.88, defaultCash: 0,
           defaultTarget: 25.00, pyrPrices: [25.50, 23.80, 22.00], gridLow: 22.00, gridHigh: 32.00,
           tShares: 800, gridQty: 400, marginFlow: 0.0
         },
@@ -4791,7 +4791,7 @@
           code: '600584', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'large', floatCapYi: 890, flowScaleYi: 0.7, name: '长电科技', market: 'SH', secid: '1.600584',
           board: '沪市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (2026-11-23收盘)：¥50.31 (+0.22%) · 52周 ¥34.58–¥113.87',
-          defaultCost: 50.31, defaultShares: 2000, defaultPrice: 50.31, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 50.31, defaultCash: 0,
           defaultTarget: 47.00, pyrPrices: [48.00, 45.00, 42.00], gridLow: 43.00, gridHigh: 58.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
@@ -4799,7 +4799,7 @@
           code: '688401', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'small', floatCapYi: 85, flowScaleYi: 0.16, name: '路维光电', market: 'SH', secid: '1.688401',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-20收盘)：¥43.26 · 科创板掩膜版',
-          defaultCost: 43.26, defaultShares: 2000, defaultPrice: 43.26, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 43.26, defaultCash: 0,
           defaultTarget: 40.50, pyrPrices: [41.00, 38.50, 36.00], gridLow: 36.00, gridHigh: 52.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
@@ -4807,7 +4807,7 @@
           code: '688535', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 95, flowScaleYi: 0.18, name: '华海诚科', market: 'SH', secid: '1.688535',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23收盘)：¥66.49 · 先进封装材料',
-          defaultCost: 66.49, defaultShares: 1500, defaultPrice: 66.49, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 66.49, defaultCash: 0,
           defaultTarget: 62.00, pyrPrices: [63.00, 59.00, 55.00], gridLow: 56.00, gridHigh: 78.00,
           tShares: 300, gridQty: 200, marginFlow: 0.0
         },
@@ -4815,7 +4815,7 @@
           code: '688126', styleType: 'reversion', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -44, capTier: 'mid', floatCapYi: 560, flowScaleYi: 0.4, name: '沪硅产业', market: 'SH', secid: '1.688126',
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-20收盘)：¥20.89 · 52周最高 ¥43.87',
-          defaultCost: 20.89, defaultShares: 5000, defaultPrice: 20.89, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 20.89, defaultCash: 0,
           defaultTarget: 19.50, pyrPrices: [19.80, 18.50, 17.20], gridLow: 17.50, gridHigh: 25.00,
           tShares: 1000, gridQty: 500, marginFlow: 0.0
         },
@@ -4823,7 +4823,7 @@
           code: '301205', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 102, flowScaleYi: 0.20, name: '联特科技', market: 'SZ', secid: '0.301205',
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (参考行情)：¥122.20 · 通信设备/光模块 · 流通约102亿',
-          defaultCost: 122.20, defaultShares: 1000, defaultPrice: 122.20, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 122.20, defaultCash: 0,
           defaultTarget: 114.00, pyrPrices: [116.00, 108.00, 100.00], gridLow: 100.00, gridHigh: 145.00,
           tShares: 200, gridQty: 100, marginFlow: 0.0
         },
@@ -4831,7 +4831,7 @@
           code: '002434', styleType: 'trend', defaultBtMode: 'opt_j_trend_filter', defaultSellThres: -58, capTier: 'small', floatCapYi: 81, flowScaleYi: 0.16, name: '万里扬', market: 'SZ', secid: '0.002434',
           board: '深市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (参考行情)：¥6.28 · 汽车零部件 · 流通约81亿',
-          defaultCost: 6.28, defaultShares: 10000, defaultPrice: 6.28, defaultCash: 100000,
+          defaultCost: 0, defaultShares: 0, defaultPrice: 6.28, defaultCash: 0,
           defaultTarget: 5.90, pyrPrices: [6.00, 5.65, 5.30], gridLow: 5.20, gridHigh: 7.50,
           tShares: 2000, gridQty: 1000, marginFlow: 0.0
         }
@@ -4919,7 +4919,7 @@
           defaultCost: Number(p.toFixed(2)),
           defaultShares: sh,
           defaultPrice: Number(p.toFixed(2)),
-          defaultCash: 100000,
+          defaultCash: 0,
           defaultTarget: Number((p * 0.94).toFixed(2)),
           pyrPrices: [Number((p * 0.96).toFixed(2)), Number((p * 0.90).toFixed(2)), Number((p * 0.84).toFixed(2))],
           gridLow: Number((p * 0.85).toFixed(2)),
@@ -8531,8 +8531,8 @@
                 <span class="${isActive ? 'text-slate-300' : 'text-slate-500'}">${m.code}</span>
                 <span class="font-semibold">¥${st.currentPrice.toFixed(2)}</span>
               </div>
-              <div class="text-[10px] mt-0.5 tabular-nums ${isActive ? 'text-blue-300' : (pnlPct >= 0 ? 'text-rose-600' : 'text-emerald-600')}">
-                成本 ¥${st.costBasis.toFixed(2)} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%)
+              <div class="text-[10px] mt-0.5 tabular-nums ${isActive ? 'text-blue-300' : ((st.shares > 0 && st.costBasis > 0) ? (pnlPct >= 0 ? 'text-rose-600' : 'text-emerald-600') : 'text-slate-400')}">
+                ${(st.shares > 0 && st.costBasis > 0) ? `成本 ¥${st.costBasis.toFixed(2)} (${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%)` : '空仓 · 成本 ¥0.00'}
               </div>
               ${(() => {
                 const sa = stockSectorAlertMap[m.code];
@@ -25889,9 +25889,9 @@
   function loadPfCfg() {
     try {
       const r = localStorage.getItem(PF_CFG_KEY);
-      if (r) return Object.assign({ cash: 500000, bench: 'avg' }, JSON.parse(r));
+      if (r) return Object.assign({ cash: 0, bench: 'avg' }, JSON.parse(r));
     } catch (e) {}
-    return { cash: 500000, bench: 'avg' };
+    return { cash: 0, bench: 'avg' };
   }
 
   function savePfCfg(cfg) {
@@ -25959,10 +25959,10 @@
       const st = (appSt.stocks && appSt.stocks[m.code]) || {};
       const sh = Math.max(0, Number(st.shares) || 0);
       const px = Math.max(0, Number(st.currentPrice) || m.defaultPrice || 0);
-      const cost = Math.max(0, Number(st.costBasis) || px);
+      const cost = Math.max(0, Number(st.costBasis) || 0);
       const mv = sh * px;
       const cv = sh * cost;
-      const pnl = mv - cv;
+      const pnl = (sh > 0 && cost > 0) ? (mv - cv) : 0;
       const ind = inferIndustry(m.code, m.name);
       totalHoldMv += mv;
       totalCostVal += cv;
