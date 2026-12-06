@@ -1855,7 +1855,7 @@
           </div>
           <div>
             <label for="gridHigh" class="block text-xs font-medium text-slate-600 mb-1">网格上限 (元)</label>
-            <input id="gridHigh" type="number" step="1" value="184.00" class="w-full px-3 py-1.5 text-sm font-semibold tabular-nums rounded-lg border border-slate-300" />
+            <input id="gridHigh" type="number" step="1" value="160.00" class="w-full px-3 py-1.5 text-sm font-semibold tabular-nums rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="gridStep" class="block text-xs font-medium text-slate-600 mb-1">网格步长 (%)</label>
@@ -4710,7 +4710,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'a_share_13stocks_cost_model_v7';
+      const STORAGE_KEY = 'a_share_clean_public_v17_2';
       const STAMP_DUTY = 0.0005;   // 0.05% sell-side only
       const TRANSFER_FEE = 0.00001; // 0.001% both sides
 
@@ -4720,7 +4720,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-24盘中)：¥142.86 (+8.06%) · 52周 ¥112.00–¥332.90',
           defaultCost: 0, defaultShares: 0, defaultPrice: 142.86, defaultCash: 0,
-          defaultTarget: 155.00, pyrPrices: [123.00, 112.00, 100.00], gridLow: 110.00, gridHigh: 184.00,
+          defaultTarget: 0, pyrPrices: [123.00, 112.00, 100.00], gridLow: 110.00, gridHigh: 160.00,
           tShares: 1000, gridQty: 500, marginFlow: -1.6
         },
         {
@@ -4728,7 +4728,7 @@
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (2026-11-24盘中)：¥62.33 (+5.02%) · 近期波动 ¥55.00–¥62.33',
           defaultCost: 0, defaultShares: 0, defaultPrice: 62.33, defaultCash: 0,
-          defaultTarget: 55.00, pyrPrices: [56.00, 52.50, 48.00], gridLow: 48.00, gridHigh: 68.00,
+          defaultTarget: 0, pyrPrices: [56.00, 52.50, 48.00], gridLow: 48.00, gridHigh: 68.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4736,7 +4736,7 @@
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (2026-11-24盘中)：¥132.03 (+14.71%) · 52周 ¥105.00–¥402.60',
           defaultCost: 0, defaultShares: 0, defaultPrice: 132.03, defaultCash: 0,
-          defaultTarget: 105.00, pyrPrices: [108.00, 102.00, 95.00], gridLow: 98.00, gridHigh: 145.00,
+          defaultTarget: 0, pyrPrices: [108.00, 102.00, 95.00], gridLow: 98.00, gridHigh: 145.00,
           tShares: 300, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4744,7 +4744,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-24盘中)：¥41.70 (+7.47%) · 科创板光学元件',
           defaultCost: 0, defaultShares: 0, defaultPrice: 41.70, defaultCash: 0,
-          defaultTarget: 37.50, pyrPrices: [38.00, 35.50, 33.00], gridLow: 34.00, gridHigh: 48.00,
+          defaultTarget: 0, pyrPrices: [38.00, 35.50, 33.00], gridLow: 34.00, gridHigh: 48.00,
           tShares: 600, gridQty: 300, marginFlow: 0.0
         },
         {
@@ -4752,7 +4752,7 @@
           board: '沪市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (近期参考行情)：¥10.05 · 沪市主板',
           defaultCost: 0, defaultShares: 0, defaultPrice: 10.05, defaultCash: 0,
-          defaultTarget: 9.40, pyrPrices: [9.50, 8.90, 8.20], gridLow: 8.50, gridHigh: 12.00,
+          defaultTarget: 0, pyrPrices: [9.50, 8.90, 8.20], gridLow: 8.50, gridHigh: 12.00,
           tShares: 2000, gridQty: 1000, marginFlow: 0.0
         },
         {
@@ -4760,7 +4760,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23收盘)：¥204.50 (-3.57%) · 当日开 ¥207.00 / 高 ¥211.41',
           defaultCost: 0, defaultShares: 0, defaultPrice: 204.50, defaultCash: 0,
-          defaultTarget: 190.00, pyrPrices: [195.00, 185.00, 172.00], gridLow: 175.00, gridHigh: 240.00,
+          defaultTarget: 0, pyrPrices: [195.00, 185.00, 172.00], gridLow: 175.00, gridHigh: 240.00,
           tShares: 200, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4768,7 +4768,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23参考)：¥164.00 · 52周 ¥156.05–¥395.17',
           defaultCost: 0, defaultShares: 0, defaultPrice: 164.00, defaultCash: 0,
-          defaultTarget: 152.00, pyrPrices: [156.00, 145.00, 132.00], gridLow: 140.00, gridHigh: 200.00,
+          defaultTarget: 0, pyrPrices: [156.00, 145.00, 132.00], gridLow: 140.00, gridHigh: 200.00,
           tShares: 200, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4776,7 +4776,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-21参考)：¥35.90 · 52周 ¥22.54–¥90.00',
           defaultCost: 0, defaultShares: 0, defaultPrice: 35.90, defaultCash: 0,
-          defaultTarget: 33.50, pyrPrices: [34.00, 31.80, 29.50], gridLow: 30.00, gridHigh: 42.00,
+          defaultTarget: 0, pyrPrices: [34.00, 31.80, 29.50], gridLow: 30.00, gridHigh: 42.00,
           tShares: 600, gridQty: 300, marginFlow: 0.0
         },
         {
@@ -4784,7 +4784,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (近期参考)：¥26.88 · 52周 ¥21.46–¥47.58',
           defaultCost: 0, defaultShares: 0, defaultPrice: 26.88, defaultCash: 0,
-          defaultTarget: 25.00, pyrPrices: [25.50, 23.80, 22.00], gridLow: 22.00, gridHigh: 32.00,
+          defaultTarget: 0, pyrPrices: [25.50, 23.80, 22.00], gridLow: 22.00, gridHigh: 32.00,
           tShares: 800, gridQty: 400, marginFlow: 0.0
         },
         {
@@ -4792,7 +4792,7 @@
           board: '沪市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (2026-11-23收盘)：¥50.31 (+0.22%) · 52周 ¥34.58–¥113.87',
           defaultCost: 0, defaultShares: 0, defaultPrice: 50.31, defaultCash: 0,
-          defaultTarget: 47.00, pyrPrices: [48.00, 45.00, 42.00], gridLow: 43.00, gridHigh: 58.00,
+          defaultTarget: 0, pyrPrices: [48.00, 45.00, 42.00], gridLow: 43.00, gridHigh: 58.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4800,7 +4800,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-20收盘)：¥43.26 · 科创板掩膜版',
           defaultCost: 0, defaultShares: 0, defaultPrice: 43.26, defaultCash: 0,
-          defaultTarget: 40.50, pyrPrices: [41.00, 38.50, 36.00], gridLow: 36.00, gridHigh: 52.00,
+          defaultTarget: 0, pyrPrices: [41.00, 38.50, 36.00], gridLow: 36.00, gridHigh: 52.00,
           tShares: 400, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4808,7 +4808,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-23收盘)：¥66.49 · 先进封装材料',
           defaultCost: 0, defaultShares: 0, defaultPrice: 66.49, defaultCash: 0,
-          defaultTarget: 62.00, pyrPrices: [63.00, 59.00, 55.00], gridLow: 56.00, gridHigh: 78.00,
+          defaultTarget: 0, pyrPrices: [63.00, 59.00, 55.00], gridLow: 56.00, gridHigh: 78.00,
           tShares: 300, gridQty: 200, marginFlow: 0.0
         },
         {
@@ -4816,7 +4816,7 @@
           board: '科创板 ±20%', minBuyQty: 200, indexSecid: '1.000688', indexName: '科创50',
           anchorText: '市场锚点 (2026-11-20收盘)：¥20.89 · 52周最高 ¥43.87',
           defaultCost: 0, defaultShares: 0, defaultPrice: 20.89, defaultCash: 0,
-          defaultTarget: 19.50, pyrPrices: [19.80, 18.50, 17.20], gridLow: 17.50, gridHigh: 25.00,
+          defaultTarget: 0, pyrPrices: [19.80, 18.50, 17.20], gridLow: 17.50, gridHigh: 25.00,
           tShares: 1000, gridQty: 500, marginFlow: 0.0
         },
         {
@@ -4824,7 +4824,7 @@
           board: '创业板 ±20%', minBuyQty: 100, indexSecid: '0.399006', indexName: '创业板指',
           anchorText: '市场锚点 (参考行情)：¥122.20 · 通信设备/光模块 · 流通约102亿',
           defaultCost: 0, defaultShares: 0, defaultPrice: 122.20, defaultCash: 0,
-          defaultTarget: 114.00, pyrPrices: [116.00, 108.00, 100.00], gridLow: 100.00, gridHigh: 145.00,
+          defaultTarget: 0, pyrPrices: [116.00, 108.00, 100.00], gridLow: 100.00, gridHigh: 145.00,
           tShares: 200, gridQty: 100, marginFlow: 0.0
         },
         {
@@ -4832,7 +4832,7 @@
           board: '深市主板 ±10%', minBuyQty: 100, indexSecid: '1.000001', indexName: '上证指数',
           anchorText: '市场锚点 (参考行情)：¥6.28 · 汽车零部件 · 流通约81亿',
           defaultCost: 0, defaultShares: 0, defaultPrice: 6.28, defaultCash: 0,
-          defaultTarget: 5.90, pyrPrices: [6.00, 5.65, 5.30], gridLow: 5.20, gridHigh: 7.50,
+          defaultTarget: 0, pyrPrices: [6.00, 5.65, 5.30], gridLow: 5.20, gridHigh: 7.50,
           tShares: 2000, gridQty: 1000, marginFlow: 0.0
         }
       ];
@@ -4964,7 +4964,7 @@
         const base = buildInitialAppState();
         try {
           const isNewV7 = Boolean(localStorage.getItem(STORAGE_KEY));
-          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('a_share_13stocks_cost_model_v6') || localStorage.getItem('a_share_13stocks_cost_t_model_v5') || localStorage.getItem('a_share_13stocks_cost_model_v5') || localStorage.getItem('a_share_13stocks_cost_model_v4') || localStorage.getItem('a_share_13stocks_cost_model_v3') || localStorage.getItem('a_share_13stocks_cost_model_v2') || localStorage.getItem('a_share_7stocks_cost_model_v1');
+          const raw = localStorage.getItem(STORAGE_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.stocks) {
