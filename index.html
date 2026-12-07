@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>A股实盘监控平台 v17.2（v15.0实盘基线 + v17.2减法风控定稿 + 新浪资金流直连 + A/B/C/D四组胜率回测 + 全球风险联动）</title>
+  <title>A股实盘监控平台 v18.3（唯一仓位仲裁 + 事前风控闸门 + 组合资金池IS/OOS回测 + 因子消融共线性 + IndexedDB实验台账）</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -73,11 +73,13 @@
   <div id="v17StickyCommandBar" class="sticky top-0 z-40 bg-slate-950/95 backdrop-blur-md text-white border-b border-indigo-500/40 shadow-md">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 flex-wrap text-[11px] sm:text-xs tabular-nums">
       <div class="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
-        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600/25 border border-indigo-400/50">
-          <span class="text-indigo-200 font-bold">🎯 目标仓位</span>
+        <button id="btnV18ArbiterToggle" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/50 transition cursor-pointer" title="点击展开多引擎唯一仓位仲裁公式（指令B × 全球风险L0-L4 × 国家队ETF × 盘中刹车）">
+          <span class="text-indigo-200 font-bold">🎯 仲裁终仓</span>
           <strong id="v17FinalCapMain" class="text-sm font-extrabold text-amber-300">—</strong>
           <span id="v17FinalCapSplit" class="hidden md:inline text-[10.5px] text-slate-300 border-l border-indigo-400/35 pl-1.5">上证 — · 科创 — · 创业 —</span>
-        </div>
+          <span id="v18ArbiterVetoTag" class="hidden text-[9.5px] px-1.5 py-0.2 rounded bg-rose-500/30 text-rose-200 border border-rose-400/45 font-bold">熔断压顶</span>
+          <span class="text-[9.5px] text-indigo-300">▼</span>
+        </button>
         <button type="button" data-v17-jump="portfolio" class="flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-cyan-500/45 transition cursor-pointer" title="点击进入组合总仓位与调仓计算">
           <span class="text-slate-400">实盘仓:</span>
           <strong id="v17CmdActualPos" class="text-cyan-300">—</strong>
@@ -98,6 +100,19 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <span id="v17SchedBadge" class="px-2 py-1 rounded-lg bg-emerald-950/80 text-emerald-300 border border-emerald-500/35 text-[10px] font-bold" title="全局防限流调度器：东财/新浪最大并发2，120ms错峰防封">🛡️ 调度: 空闲</span>
         <button id="btnV17CompactToggle" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-bold transition cursor-pointer" title="一键折叠/展开次要面板，聚焦核心实盘信息">✨ 精简看盘: 开</button>
+      </div>
+    </div>
+    <!-- v18.0 P0 Unified Position Arbiter Formula Drawer -->
+    <div id="v18ArbiterDrawer" class="hidden border-t border-indigo-500/35 bg-slate-900/98 px-3 sm:px-6 py-2.5 text-[11px] text-slate-200">
+      <div class="max-w-7xl mx-auto space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 text-[10px] font-extrabold">v18.0 唯一仓位仲裁器</span>
+            <span class="font-bold text-white">公式：终仓 = min(指令B技术目标, 全球风险L0–L4硬上限) + 盘中/ETF风控微调（遇L3/L4强制硬压顶，消除多卡片指令冲突）</span>
+          </div>
+          <button id="btnV18ArbiterClose" type="button" class="text-[10.5px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">收起 ▲</button>
+        </div>
+        <div id="v18ArbiterGrid" class="grid grid-cols-1 md:grid-cols-3 gap-2 tabular-nums"></div>
       </div>
     </div>
   </div>
@@ -156,6 +171,20 @@
             <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 text-slate-400">正在融合昨日复盘、资金面、新闻催化与全球风险...</div>
           </div>
 
+          <!-- v17.6.3 3-Index Intraday Point-Range Forecast (Prev Review + Technical Trend + Volume/Capital + Global Markets) -->
+          <div class="rounded-xl bg-slate-900/95 border border-amber-500/45 p-3.5 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-amber-300 text-xs sm:text-sm">📐 今日三大指数点位区间预测（走势 × 昨日复盘 × 资金量能 × 外围环境）</span>
+                <span id="dbPreRangeMeta" class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/35 text-[10px] font-semibold">量化区间测算中</span>
+              </div>
+              <span class="text-[10.5px] text-slate-400">区间下沿=核心低吸/防守锚 · 区间上沿=短线高抛/突破锚</span>
+            </div>
+            <div id="dbPreIndexRangeGrid" class="grid grid-cols-1 md:grid-cols-3 gap-2.5 tabular-nums">
+              <div class="col-span-full py-3 text-center text-slate-400">正在结合昨日复盘、均线结构、两市量能与隔夜外围计算今日指数运行区间...</div>
+            </div>
+          </div>
+
           <!-- NEW v17.6 Core Deliverable: Recommended Watch Sectors & Strong Leaders Grid -->
           <div class="rounded-xl bg-slate-900/95 border border-cyan-500/45 p-3.5 space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -209,6 +238,23 @@
           <!-- 4 Post-Market Review KPI Cards -->
           <div id="dbPostKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 tabular-nums">
             <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 text-slate-400">正在拉取今日收盘数据与全市场涨停池...</div>
+          </div>
+
+          <!-- v17.7 Pre-Market Forecast Accuracy Review & Auto-Calibration Card -->
+          <div id="dbPostAccuracyCard" class="rounded-xl bg-slate-900/95 border border-indigo-500/45 p-3.5 space-y-2.5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-indigo-200 text-xs sm:text-sm">🎯 今日盘前预测精准度复盘 &amp; 自动优化校准</span>
+                <span id="dbPostAccBadge" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600 text-[10px] font-bold">待比对今日盘前预测</span>
+              </div>
+              <div class="flex items-center gap-2 text-[10.5px]">
+                <span id="dbPostCalibStatus" class="text-cyan-300 tabular-nums">自适应参数: 默认(1.00×)</span>
+                <button id="btnDbResetCalib" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer" title="将自动优化的振幅与漂移校准系数恢复为默认1.00">↺ 重置校准</button>
+              </div>
+            </div>
+            <div id="dbPostAccBody" class="text-[11px] text-slate-300 tabular-nums">
+              收盘复盘时将自动比对今日盘前保存的三大指数区间预测与实际收盘点位，若偏差较大将自动记录并微调次日预测模型参数。
+            </div>
           </div>
 
           <!-- Post-Market 2-Column Detail: Left = Main Themes & True Leaders + Tomorrow Playbook, Right = My Trading Summary & Personal Notes -->
@@ -388,7 +434,7 @@
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-xs font-extrabold text-white">上证指数</span>
                     <span class="text-[10px] text-slate-400 font-mono">000001</span>
-                    <span id="idxDirBPxSh" class="text-[11px] font-bold tabular-nums text-slate-200">3555.49 <span class="text-rose-400">+0.47%</span></span>
+                    <span id="idxDirBPxSh" class="text-[11px] font-bold tabular-nums text-slate-400">同步实时中...</span>
                   </div>
                   <span id="idxDirBCapSh" class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-xs font-extrabold tabular-nums text-indigo-200 shrink-0">目标仓位 60%</span>
                 </div>
@@ -468,7 +514,7 @@
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-xs font-extrabold text-white">科创50</span>
                     <span class="text-[10px] text-slate-400 font-mono">000688</span>
-                    <span id="idxDirBPxKcb" class="text-[11px] font-bold tabular-nums text-slate-200">1261.26 <span class="text-rose-400">+1.85%</span></span>
+                    <span id="idxDirBPxKcb" class="text-[11px] font-bold tabular-nums text-slate-400">同步实时中...</span>
                   </div>
                   <span id="idxDirBCapKcb" class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-xs font-extrabold tabular-nums text-indigo-200 shrink-0">目标仓位 60%</span>
                 </div>
@@ -548,7 +594,7 @@
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="text-xs font-extrabold text-white">创业板指</span>
                     <span class="text-[10px] text-slate-400 font-mono">399006</span>
-                    <span id="idxDirBPxCyb" class="text-[11px] font-bold tabular-nums text-slate-200">2347.96 <span class="text-rose-400">+1.90%</span></span>
+                    <span id="idxDirBPxCyb" class="text-[11px] font-bold tabular-nums text-slate-400">同步实时中...</span>
                   </div>
                   <span id="idxDirBCapCyb" class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-xs font-extrabold tabular-nums text-indigo-200 shrink-0">目标仓位 60%</span>
                 </div>
@@ -651,8 +697,8 @@
                   <div id="idxTagSh" class="text-[10px] text-blue-300 mt-0.5">突破上沿 · 多头主升段</div>
                 </div>
                 <div class="text-right tabular-nums">
-                  <div id="idxValSh" class="text-sm font-bold text-white">3555.49</div>
-                  <div id="idxPctSh" class="text-[11px] font-semibold text-rose-400">+0.47%</div>
+                  <div id="idxValSh" class="text-sm font-bold text-slate-400">同步中</div>
+                  <div id="idxPctSh" class="text-[11px] font-semibold text-slate-400">—</div>
                 </div>
               </div>
               <div class="space-y-1">
@@ -735,8 +781,8 @@
                   <div id="idxTagKcb" class="text-[10px] text-amber-300 mt-0.5">命中1261极限压力区</div>
                 </div>
                 <div class="text-right tabular-nums">
-                  <div id="idxValKcb" class="text-sm font-bold text-white">1261.26</div>
-                  <div id="idxPctKcb" class="text-[11px] font-semibold text-rose-400">+1.85%</div>
+                  <div id="idxValKcb" class="text-sm font-bold text-slate-400">同步中</div>
+                  <div id="idxPctKcb" class="text-[11px] font-semibold text-slate-400">—</div>
                 </div>
               </div>
               <div class="space-y-1">
@@ -819,8 +865,8 @@
                   <div id="idxTagCyb" class="text-[10px] text-emerald-300 mt-0.5">站稳2320强共振三买</div>
                 </div>
                 <div class="text-right tabular-nums">
-                  <div id="idxValCyb" class="text-sm font-bold text-white">2347.96</div>
-                  <div id="idxPctCyb" class="text-[11px] font-semibold text-rose-400">+1.90%</div>
+                  <div id="idxValCyb" class="text-sm font-bold text-slate-400">同步中</div>
+                  <div id="idxPctCyb" class="text-[11px] font-semibold text-slate-400">—</div>
                 </div>
               </div>
               <div class="space-y-1">
@@ -1178,15 +1224,15 @@
         <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
           <div>
             <label for="csInputCode" class="block text-[10px] font-semibold text-slate-600 mb-0.5">6位股票代码 *</label>
-            <input id="csInputCode" type="text" maxlength="6" placeholder="如 300750" class="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-blue-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="csInputCode" type="text" maxlength="6" autocomplete="off" placeholder="如 300750" class="w-full px-2.5 py-1.5 text-xs font-mono font-bold rounded-lg border border-blue-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
             <label for="csInputName" class="block text-[10px] font-semibold text-slate-600 mb-0.5">股票名称 (留空自动获取)</label>
-            <input id="csInputName" type="text" maxlength="16" placeholder="自动拉取" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="csInputName" type="text" maxlength="16" autocomplete="off" placeholder="自动拉取" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
             <label for="csInputCost" class="block text-[10px] font-semibold text-slate-600 mb-0.5">持仓成本 (留空按现价)</label>
-            <input id="csInputCost" type="number" step="0.01" min="0.01" placeholder="自动按现价" class="w-full px-2.5 py-1.5 text-xs tabular-nums rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <input id="csInputCost" type="number" step="0.01" autocomplete="off" min="0.01" placeholder="自动按现价" class="w-full px-2.5 py-1.5 text-xs tabular-nums rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
             <label for="csInputShares" class="block text-[10px] font-semibold text-slate-600 mb-0.5">持股数量 (股)</label>
@@ -2455,6 +2501,42 @@
           </table>
         </div>
       </div>
+
+      <!-- v18.0 P3 IndexedDB Backtest Experiment Traceability Ledger -->
+      <div id="v18ExpLedgerPanel" class="bg-slate-900 text-slate-100 rounded-2xl border border-indigo-500/40 shadow-sm p-5 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 text-[10.5px] font-extrabold">v18.0 IndexedDB 可追溯台账</span>
+              <h4 class="text-sm sm:text-base font-bold text-white">📚 量化实验可追溯档案（代码版本 + 参数 + 数据窗 + IS/OOS 胜率 + 组合MaxDD）</h4>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">每次运行三模真龙头回测自动写入浏览器原生 IndexedDB（突破 localStorage 5MB 上限），支持长期留档与一键导出对比。</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 text-xs">
+            <span id="v18IdbStatusBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/35 text-[10px] font-bold">IndexedDB 就绪</span>
+            <button id="btnV18ExpExport" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold cursor-pointer">📥 导出台账CSV</button>
+            <button id="btnV18ExpClear" type="button" class="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-200 border border-rose-500/40 font-semibold cursor-pointer">清空实验记录</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-800 max-h-64">
+          <table class="w-full text-left border-collapse text-[11px] tabular-nums">
+            <thead class="sticky top-0 bg-slate-950 border-b border-slate-800 text-slate-400">
+              <tr>
+                <th class="py-2 px-2.5">时间 / 版本</th>
+                <th class="py-2 px-2">路线 / 数据池</th>
+                <th class="py-2 px-2">核心参数配置</th>
+                <th class="py-2 px-2 text-right">全样本胜率 / 笔</th>
+                <th class="py-2 px-2 text-right">IS→OOS 胜率</th>
+                <th class="py-2 px-2 text-right">组合收益 / MaxDD</th>
+                <th class="py-2 px-2.5 text-right">跌停顺延 / 满仓跳过</th>
+              </tr>
+            </thead>
+            <tbody id="v18ExpLedgerBody" class="divide-y divide-slate-800/80 text-slate-200">
+              <tr><td colspan="7" class="py-5 text-center text-slate-400">暂无实验台账，运行任意一次三模龙头回测后将自动归档至此。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 6: Regulatory Anomaly Monitor (3/10/30-day Deviation & T+1~T+10 Calculator) -->
@@ -3586,8 +3668,12 @@
           </div>
           <div class="flex items-center gap-3 flex-wrap shrink-0">
             <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-200 font-semibold cursor-pointer select-none" title="弱势日对逆势领涨且资金承接强的真龙头放宽S级门槛(84→81 / 81→79)">
-              <input id="triOpt1Chk" type="checkbox" checked class="rounded border-slate-600 text-amber-500 focus:ring-amber-500" />
+              <input id="triOpt1Chk" type="checkbox" class="rounded border-slate-600 text-amber-500 focus:ring-amber-500" />
               <span>🛡️ 防误杀S真龙(84→81)</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-rose-200 font-semibold cursor-pointer select-none" title="将粘贴的每日舆情热度及跨题材共振股纳入三模龙头确认维度（仅对通过4道资金硬门槛的标的生效）">
+              <input id="triBuzzChk" type="checkbox" checked class="rounded border-slate-600 text-rose-500 focus:ring-rose-500" />
+              <span>🔥 启用舆情热度加成</span>
             </label>
             <label class="inline-flex items-center gap-1.5 text-[11px] text-cyan-200 font-semibold cursor-pointer select-none">
               <input id="triMktGuardChk" type="checkbox" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500" />
@@ -3595,6 +3681,46 @@
             </label>
           </div>
         </div>
+
+        <!-- v17.8 Auto-Fetched Public Sentiment / Buzz Dimension (全网自动抓取 + 可选私域叠加) -->
+        <details id="triBuzzPanel" class="rounded-xl bg-slate-900/90 border border-rose-500/40 px-3 py-2 text-xs">
+          <summary class="cursor-pointer select-none flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap min-w-0">
+              <span class="px-2 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/45 text-[10px] font-extrabold shrink-0">🔥 全网舆情自动抓取 (v17.8)</span>
+              <span id="triBuzzSummary" class="text-[11px] text-slate-200 truncate">正在准备自动抓取全网热点概念、7×24快讯催化、涨停主线与人气热股...</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btnTriBuzzAutoNow" type="button" class="px-2.5 py-0.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-extrabold transition cursor-pointer">🔄 立即自动抓舆情</button>
+              <span class="text-[10.5px] text-amber-300 font-semibold">明细/叠加私域 ▼</span>
+            </div>
+          </summary>
+          <div class="mt-2.5 space-y-2.5 pt-2 border-t border-slate-800">
+            <!-- Auto-Fetched Sentiment Live Output -->
+            <div class="rounded-lg bg-slate-950/90 border border-slate-800 p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-[10.5px] font-bold text-cyan-300">📡 自动抓取实时舆情主线（概念领涨 + 7×24快讯 + 涨停主线 + 人气热股）</span>
+                <span id="triBuzzAutoTime" class="text-[10px] text-slate-400 tabular-nums">随三模扫描自动刷新</span>
+              </div>
+              <div id="triBuzzAutoPreview" class="text-[11px] text-slate-300 leading-relaxed whitespace-pre-line">点击「🔄 立即自动抓舆情」或「⚡ 一键全市场抓首发真龙」自动汇总当日全网舆情主线与跨题材共振龙头。</div>
+            </div>
+            <!-- Cross-Theme Resonance Tags -->
+            <div id="triBuzzOverlapTags" class="flex items-center gap-1.5 flex-wrap text-[10.5px] text-slate-400">
+              <span>自动识别跨题材核心共振：同一只股在 ≥2 个舆情题材同时出现时自动打标加分</span>
+            </div>
+            <!-- Optional Private Community / WeChat Moments Supplement -->
+            <div class="space-y-1.5 pt-1 border-t border-slate-800/80">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10.5px] text-slate-400">可选补充：如需叠加微信朋友圈/私域群聊舆情，可粘贴在下方（自动与全网抓取结果合并）</span>
+              </div>
+              <textarea id="triBuzzInput" rows="2" placeholder="可选：粘贴微信/私域补充舆情，留空则纯用上方全网自动抓取结果..." class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-rose-400"></textarea>
+              <div class="flex items-center justify-end gap-1.5">
+                <button id="btnTriBuzzSample" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-500/35 text-[10.5px] font-semibold cursor-pointer">📋 叠加周一示例</button>
+                <button id="btnTriBuzzClear" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10.5px] cursor-pointer">清空私域</button>
+                <button id="btnTriBuzzApply" type="button" class="px-2.5 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-bold cursor-pointer">合并并重扫</button>
+              </div>
+            </div>
+          </div>
+        </details>
 
         <!-- Stage 1: Bottom-Up Capital-Voted Top 4 Real Market Themes -->
         <div class="space-y-2">
@@ -3620,11 +3746,39 @@
               <button type="button" data-tri-mode="core_mid" class="tri-mode-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold cursor-pointer">🏛️ 趋势容量中军</button>
               <button type="button" data-tri-mode="high_emo" class="tri-mode-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold cursor-pointer">🐉 高位连板/情绪标</button>
               <button type="button" data-tri-mode="news_hit" class="tri-mode-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white border border-slate-700 font-semibold cursor-pointer">📌 新闻直连催化</button>
+              <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/45 text-emerald-200 font-bold cursor-pointer select-none ml-0.5" title="过滤掉刚冒头第1次的「⏱ 新闪现(观望)」盘中脉冲噪音，仅显示连续≥2次刷新稳居榜内的真龙">
+                <input id="triSteadyOnlyChk" type="checkbox" class="accent-emerald-400 w-3.5 h-3.5" />
+                <span>🛡️ 仅看稳驻(≥2次)</span>
+              </label>
             </div>
             <span id="triScanLog" class="text-[11px] text-slate-400 tabular-nums">权重：首发辨识30% + 资金占比30% + 板块卡位20% + 换手活性10% + 新闻宏观10%</span>
           </div>
 
           <div id="triGateStatsStrip" class="hidden rounded-lg bg-slate-900/80 border border-slate-800 px-3 py-1.5 text-[10.5px] text-slate-300 flex flex-wrap items-center justify-between gap-2 tabular-nums"></div>
+          <!-- v18.0 P2 5-Factor Pearson Collinearity Monitor -->
+          <div id="v18TriCollinearityBar" class="hidden rounded-lg bg-slate-900/85 border border-indigo-500/35 px-3 py-1.5 text-[10.5px] text-slate-300 flex flex-wrap items-center justify-between gap-2 tabular-nums"></div>
+          <!-- v18.3 Anti-Flicker Dwell Counter & 14:40 Tail-Session Auto-Latch Panel -->
+          <div id="v183TailLatchPanel" class="rounded-xl bg-slate-900/95 border border-emerald-500/40 px-3 py-2 space-y-2 text-[11px] tabular-nums">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[10px] font-extrabold shrink-0">🛡️ 防闪烁驻留 &amp; 14:40尾盘锁存</span>
+                <span id="v183DwellStatus" class="text-slate-300">今日第 0 轮扫描 · 稳驻≥2次 0 只 · 14:40 自动快照锁定当日尾盘 S 级候选池</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnTriLatchTailNow" type="button" class="px-2.5 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10.5px] font-extrabold transition cursor-pointer" title="立即将当前S级首发真龙快照锁存到本地，供尾盘低吸与次日09:25竞价核对">🔒 立即锁存尾盘池</button>
+                <button id="btnTriLatchClear" type="button" class="hidden px-2 py-0.5 rounded-md bg-slate-800 hover:bg-rose-900/70 text-slate-300 hover:text-rose-200 border border-slate-700 text-[10.5px] font-semibold transition cursor-pointer">🔓 解除锁存</button>
+                <button id="btnTriResetDwell" type="button" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10.5px] transition cursor-pointer" title="清空今日驻留计数重新开始统计">↺ 重置计数</button>
+              </div>
+            </div>
+            <div id="v183GraceDropBar" class="hidden rounded-lg bg-amber-950/45 border border-amber-500/35 px-2.5 py-1 text-[10.5px] text-amber-200 flex flex-wrap items-center gap-1.5"></div>
+            <div id="v183TailLatchWrap" class="hidden space-y-1.5 pt-1.5 border-t border-slate-800">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span id="v183TailLatchTitle" class="text-[10.5px] font-extrabold text-amber-300">🔒 已锁定尾盘 S 级候选池</span>
+                <span class="text-[10px] text-slate-400">本地持久化保存 · 次日 09:25 竞价可直接点「📍买卖点」核对开盘买点</span>
+              </div>
+              <div id="v183TailLatchGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+            </div>
+          </div>
 
           <div class="overflow-x-auto rounded-xl border border-slate-700/80 bg-slate-950/75">
             <table class="w-full text-left border-collapse text-xs">
@@ -3682,10 +3836,10 @@
                 <option value="2">每日买 Top 2</option>
                 <option value="3" selected>每日买 Top 3 (默认)</option>
               </select>
-              <select id="triBtDaysB" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 font-semibold" title="路线B回测的历史交易日数">
-                <option value="15">近15交易日(快)</option>
-                <option value="20" selected>近20交易日(推荐)</option>
-                <option value="30">近30交易日(深)</option>
+              <select id="triBtDaysB" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 font-semibold" title="路线B回测的历史交易日数（东财服务端保留近15日，配合本地IndexedDB自动归档可累积至30/60日+）">
+                <option value="15">近15交易日(东财即时)</option>
+                <option value="30" selected>近30交易日(自动用本地归档)</option>
+                <option value="60">近60交易日(本地累积深测)</option>
               </select>
               <select id="triBtWindow" class="hidden px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-slate-200 font-semibold" title="路线A回测的历史窗口">
                 <option value="120" selected>近120交易日</option>
@@ -3712,7 +3866,7 @@
                 <span>🚀 严守首发(剔2~3板追高)</span>
               </label>
               <label class="inline-flex items-center gap-1.5 text-amber-200 font-semibold cursor-pointer select-none" title="弱势日对逆势领涨且承接强的真龙头放宽S级门槛(84→81 / 81→79)">
-                <input id="triBtOpt1Chk" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5" />
+                <input id="triBtOpt1Chk" type="checkbox" class="accent-amber-400 w-3.5 h-3.5" />
                 <span>🛡️ 防误杀S真龙(84→81)</span>
               </label>
               <label class="inline-flex items-center gap-1.5 text-emerald-200 font-semibold cursor-pointer select-none" title="提高C组A级门槛至76/78/80分，直接砍掉74~79分弱跟风大面股，聚焦高胜率真龙">
@@ -3741,6 +3895,37 @@
 
           <!-- 4 Summary KPI Cards -->
           <div id="triBtKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs tabular-nums"></div>
+
+          <!-- v18.0 P1/P2 Fixed-Capital Portfolio Simulator + 60/40 IS/OOS Split + Leave-One-Out Factor Ablation -->
+          <div id="v18TriAdvGrid" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-3 text-[11px] tabular-nums">
+            <div class="lg:col-span-4 rounded-xl bg-slate-900/95 border border-cyan-500/40 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-1.5 flex-wrap">
+                <span class="font-extrabold text-cyan-200">💰 固定本金组合模拟 (100万)</span>
+                <div class="flex items-center gap-1.5">
+                  <div class="inline-flex rounded-md bg-slate-950 p-0.5 border border-slate-700 text-[10px]" title="一键切换组合资金池模拟口径：S+A级 vs 仅S级">
+                    <button type="button" data-v18-port-tier="SA" class="v18-port-tier-btn px-1.5 py-0.2 rounded bg-cyan-500 text-slate-950 font-extrabold transition cursor-pointer">S+A级</button>
+                    <button type="button" data-v18-port-tier="S" class="v18-port-tier-btn px-1.5 py-0.2 rounded text-slate-300 hover:text-white font-semibold transition cursor-pointer">仅S级</button>
+                  </div>
+                  <span id="v18PortCalmarBadge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 text-[10px] font-bold">Calmar —</span>
+                </div>
+              </div>
+              <div id="v18PortSimBody" class="space-y-1 text-slate-300 leading-relaxed">等待回测计算...</div>
+            </div>
+            <div class="lg:col-span-4 rounded-xl bg-slate-900/95 border border-amber-500/40 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-amber-200">🧪 60/40 样本内外 (IS/OOS) &amp; 行情拆解</span>
+                <span id="v18OosVerdictBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600 text-[10px] font-bold">待验证</span>
+              </div>
+              <div id="v18IsOosBody" class="space-y-1 text-slate-300 leading-relaxed">等待回测切分...</div>
+            </div>
+            <div class="lg:col-span-4 rounded-xl bg-slate-900/95 border border-indigo-500/40 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-extrabold text-indigo-200">🔬 留一法因子消融体检 (边际贡献)</span>
+                <span class="text-[10px] text-slate-400">剔除单规则后变化</span>
+              </div>
+              <div id="v18AblationBody" class="space-y-1 text-slate-300 leading-relaxed">等待消融测算...</div>
+            </div>
+          </div>
 
           <!-- A vs B vs C Comparison Table -->
           <div class="overflow-x-auto rounded-lg border border-slate-800">
@@ -4944,6 +5129,20 @@
             <input id="slNote" type="text" placeholder="可选备注（如：早盘回踩VWAP承接 / 尾盘反抽兑现）..." class="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700" />
             <span class="text-[10.5px] text-slate-400">提示：填入买入价与卖出价即形成完整闭环自动计入策略胜率；仅填买入价可先记为持仓中（后续点「补录平仓」闭环）。</span>
           </div>
+          <!-- v18.0 P0 Pre-Trade Risk Hard Gate (5 Checks) -->
+          <div id="v18PreTradeGateBox" class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold">🛡️ 事前风控硬闸门 (v18.0)</span>
+                <span id="v18GateVerdict" class="font-bold text-emerald-800">🟢 5道事前校验待检（输入代码/价格/股数自动实时核算）</span>
+              </div>
+              <label id="v18ForceOverrideWrap" class="hidden inline-flex items-center gap-1.5 text-rose-700 font-extrabold cursor-pointer select-none">
+                <input id="v18ForceOverrideChk" type="checkbox" class="rounded border-rose-400 text-rose-600" />
+                <span>⚠️ 确认无视红灯强制放行（写入审计留痕）</span>
+              </label>
+            </div>
+            <div id="v18GateChecksList" class="flex flex-wrap gap-1.5 text-[10.5px] tabular-nums"></div>
+          </div>
         </div>
 
         <!-- Strategy Attribution Performance Matrix -->
@@ -4968,6 +5167,34 @@
               </thead>
               <tbody id="slAttrTableBody" class="divide-y divide-slate-100">
                 <tr><td colspan="8" class="py-6 text-center text-slate-400">暂无实盘闭环记录，录入成交后自动生成各策略胜率、滑点与盈亏比归因。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- v18.0 P2 Live-vs-Backtest Drift Reconciliation Table -->
+        <div id="v18DriftPanel" class="space-y-2 pt-2 border-t border-slate-100">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10.5px] font-extrabold">v18.0 漂移监控</span>
+              <h4 class="text-sm font-bold text-slate-900">📉 实盘 vs 回测漂移对账（策略失效早期预警）</h4>
+            </div>
+            <span id="v18DriftMeta" class="text-[11px] text-slate-500">自动对比实盘闭环胜率/滑点与最新回测基准；实盘≥5笔且落后&gt;10pp或滑点&gt;0.35%亮红灯</span>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs tabular-nums">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px]">
+                  <th class="py-2 px-2.5 font-semibold">策略名称</th>
+                  <th class="py-2 px-2 text-right font-semibold">实盘闭环笔数</th>
+                  <th class="py-2 px-2 text-right font-semibold">实盘胜率 vs 回测基准</th>
+                  <th class="py-2 px-2 text-right font-semibold">胜率漂移 Δ</th>
+                  <th class="py-2 px-2 text-right font-semibold">实盘均滑点 vs 理论0.10%</th>
+                  <th class="py-2 px-2.5 font-semibold">策略健康度诊断</th>
+                </tr>
+              </thead>
+              <tbody id="v18DriftTableBody" class="divide-y divide-slate-100">
+                <tr><td colspan="6" class="py-5 text-center text-slate-400">运行回测或录入实盘闭环单后，自动生成实盘-回测漂移对账。</td></tr>
               </tbody>
             </table>
           </div>
@@ -17299,6 +17526,22 @@
               document.head.appendChild(sc);
             });
           }
+          // Auto-heal any custom watchlist stock whose saved name disagrees with official live quote name
+          if (out.size > 0 && Array.isArray(STOCK_CATALOG)) {
+            let nameFixed = false;
+            STOCK_CATALOG.forEach((m) => {
+              if (!m || !m.isCustom) return;
+              const q = out.get(m.code);
+              if (q && q.name && q.name.trim() && q.name.trim() !== m.name) {
+                m.name = q.name.trim();
+                nameFixed = true;
+              }
+            });
+            if (nameFixed) {
+              if (typeof saveCustomStocksList === 'function') saveCustomStocksList();
+              if (typeof renderStockSwitcher === 'function') renderStockSwitcher();
+            }
+          }
           return out;
         }
 
@@ -17313,13 +17556,27 @@
         if (toggleAddBtn && formWrap) {
           toggleAddBtn.addEventListener('click', () => {
             formWrap.classList.toggle('hidden');
-            if (!formWrap.classList.contains('hidden') && codeInput) codeInput.focus();
+            if (!formWrap.classList.contains('hidden')) {
+              if (codeInput) { codeInput.value = ''; codeInput.focus(); }
+              if (nameInput) nameInput.value = '';
+              if (costInput) costInput.value = '';
+            }
           });
         }
         if (cancelBtn && formWrap) {
           cancelBtn.addEventListener('click', () => {
             formWrap.classList.add('hidden');
             if (hintEl) hintEl.classList.add('hidden');
+            if (codeInput) codeInput.value = '';
+            if (nameInput) nameInput.value = '';
+            if (costInput) costInput.value = '';
+          });
+        }
+        if (codeInput) {
+          codeInput.addEventListener('input', () => {
+            // Whenever user manually edits the stock code, clear stale name/cost so it never inherits a previous stock's name
+            if (nameInput) nameInput.value = '';
+            if (costInput) costInput.value = '';
           });
         }
 
@@ -17331,6 +17588,9 @@
           }
           if (STOCK_CATALOG.some((m) => m.code === code)) {
             showFormHint(`股票 ${code} 已在自选列表中，已为你自动切换至该标的。`, false);
+            if (codeInput) codeInput.value = '';
+            if (nameInput) nameInput.value = '';
+            if (costInput) costInput.value = '';
             appState.stocks[appState.activeCode] = state;
             appState.activeCode = code;
             state = appState.stocks[code];
@@ -17341,14 +17601,16 @@
           }
 
           if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '拉取行情中...'; }
-          let fetchedName = (nameInput ? nameInput.value : '').trim();
+          const manualName = (nameInput ? nameInput.value : '').trim();
+          let fetchedName = manualName;
           let fetchedPrice = parseFloat(costInput ? costInput.value : '');
           let fetchedCap = 180;
           try {
             const qMap = await fetchBatchTencentQuotes([code]);
             const q = qMap.get(code);
             if (q) {
-              if (!fetchedName && q.name) fetchedName = q.name;
+              // Always prioritize official real-time stock name from quote API to prevent stale/autofilled wrong names
+              if (q.name && q.name.trim()) fetchedName = q.name.trim();
               if (!Number.isFinite(fetchedPrice) || fetchedPrice <= 0) fetchedPrice = q.price;
               if (q.floatCapYi > 0) fetchedCap = q.floatCapYi;
               wlLiveMap.set(code, q);
@@ -23673,6 +23935,71 @@
 
       window.__v166Bridge = {
         showToast: (msg, dur) => { if (typeof showToast === 'function') showToast(msg, dur); },
+        triggerLiveFetchOnce: () => { if (typeof fetchLiveMarketOnce === 'function') return fetchLiveMarketOnce(); },
+        refreshMacroPanel: () => {
+          if (typeof renderMacroPanel === 'function') renderMacroPanel();
+        },
+        syncLive3Indices: (liveMap) => {
+          if (!liveMap || typeof macroState === 'undefined' || !macroState.indices) return;
+          const mapKeys = [
+            { key: 'Sh',  secid: '1.000001' },
+            { key: 'Kcb', secid: '1.000688' },
+            { key: 'Cyb', secid: '0.399006' }
+          ];
+          const todayIso = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+          let changed = false;
+          mapKeys.forEach(({ key, secid }) => {
+            const lv = liveMap[key];
+            const tgt = macroState.indices[secid];
+            if (lv && tgt && Number.isFinite(lv.valNum) && lv.valNum > 100) {
+              tgt.val = lv.valNum;
+              tgt.pct = Number.isFinite(lv.pct) ? lv.pct : 0;
+              if (Number.isFinite(lv.open) && lv.open > 100) tgt.open = lv.open;
+              if (Number.isFinite(lv.prevClose) && lv.prevClose > 100) tgt.prevClose = lv.prevClose;
+              if (Number.isFinite(lv.dayHigh) && lv.dayHigh > 100) tgt.high = lv.dayHigh;
+              if (Number.isFinite(lv.dayLow) && lv.dayLow > 100) tgt.low = lv.dayLow;
+              if (Number.isFinite(lv.amtYi) && lv.amtYi > 0) tgt.amtYi = lv.amtYi;
+              if (!Number.isFinite(tgt.vwap) || tgt.vwap <= 100) {
+                tgt.vwap = (tgt.high && tgt.low) ? (tgt.high + tgt.low + tgt.val) / 3 : tgt.val;
+              }
+              tgt.intradayTicks = Array.isArray(tgt.intradayTicks) ? tgt.intradayTicks : [];
+              tgt.intradayTicks.push({ t: Date.now(), p: tgt.val });
+              if (tgt.intradayTicks.length > 60) tgt.intradayTicks.shift();
+
+              // Keep betaIndexBars aligned with latest live close so MA/CLI/ActionLadder reflect real today price
+              if (macroState.betaIndexBars && Array.isArray(macroState.betaIndexBars[secid]) && macroState.betaIndexBars[secid].length >= 20) {
+                const arr = macroState.betaIndexBars[secid];
+                const lastB = arr[arr.length - 1];
+                const liveBar = {
+                  date: todayIso,
+                  open: tgt.open || tgt.val,
+                  high: Math.max(tgt.high || tgt.val, tgt.val),
+                  low: Math.min(tgt.low || tgt.val, tgt.val),
+                  close: tgt.val,
+                  vol: lastB ? (lastB.vol || 0) : 0
+                };
+                if (lastB && lastB.date === todayIso) {
+                  arr[arr.length - 1] = liveBar;
+                } else {
+                  arr.push(liveBar);
+                }
+              }
+
+              const bPxEl = document.getElementById('idxDirBPx' + key);
+              if (bPxEl) {
+                const pctCls = tgt.pct >= 0 ? 'text-rose-400' : 'text-emerald-400';
+                bPxEl.innerHTML = `${tgt.val.toFixed(2)} <span class="${pctCls}">${tgt.pct >= 0 ? '+' : ''}${tgt.pct.toFixed(2)}%</span>`;
+              }
+              changed = true;
+            }
+          });
+          if (changed) {
+            const noteEl = document.getElementById('macroSyncNote');
+            if (noteEl) noteEl.textContent = `已实时同步三大指数 (${new Date().toTimeString().slice(0, 8)} · 腾讯/东财双源校验)`;
+            if (typeof renderMacroPanel === 'function') renderMacroPanel();
+            if (typeof syncLiveIndexPositions === 'function') syncLiveIndexPositions();
+          }
+        },
         getCatalog: () => STOCK_CATALOG,
         getAppState: () => appState,
         getActiveMeta: () => getMeta(),
@@ -24997,16 +25324,288 @@
     { re: /业绩预增|翻倍|超预期|扭亏|高景气|排产/g, mult: 1.18, tag: '📈业绩景气' }
   ];
 
+  const TRI_DWELL_KEY = 'a_share_v183_tri_dwell_v1';
+  const TRI_TAIL_LATCH_KEY = 'a_share_v183_tail_latch_v1';
+
   const triState = {
     scanning: false,
     mode: 'first_mover',
+    steadyOnly: false,
     lastNews: [],
     hotKeywords: [],
     topThemes: [],
     allLeaders: [],
     autoTimer: null,
-    lastTime: ''
+    lastTime: '',
+    dwell: null,
+    tailLatch: null
   };
+
+  function getTriBjtNow() {
+    const d = new Date(Date.now() + 8 * 3600 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const dateStr = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+    const hh = d.getUTCHours();
+    const mm = d.getUTCMinutes();
+    const ss = d.getUTCSeconds();
+    const dow = d.getUTCDay();
+    return {
+      dateStr,
+      hh,
+      mm,
+      hmNum: hh * 100 + mm,
+      hmStr: `${pad(hh)}:${pad(mm)}`,
+      timeStr: `${pad(hh)}:${pad(mm)}:${pad(ss)}`,
+      isWeekday: dow >= 1 && dow <= 5
+    };
+  }
+
+  function loadTriDwellState() {
+    const bjt = getTriBjtNow();
+    try {
+      const raw = JSON.parse(localStorage.getItem(TRI_DWELL_KEY) || 'null');
+      if (raw && raw.date === bjt.dateStr && raw.items && typeof raw.items === 'object') {
+        return raw;
+      }
+    } catch (e) {}
+    return { date: bjt.dateStr, scanSeq: 0, lastTime: '', items: {}, recentlyDropped: [] };
+  }
+
+  function saveTriDwellState(st) {
+    try { localStorage.setItem(TRI_DWELL_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+
+  function loadTriTailLatch() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(TRI_TAIL_LATCH_KEY) || 'null');
+      if (raw && Array.isArray(raw.items)) return raw;
+    } catch (e) {}
+    return null;
+  }
+
+  function saveTriTailLatch(obj) {
+    try {
+      if (!obj) localStorage.removeItem(TRI_TAIL_LATCH_KEY);
+      else localStorage.setItem(TRI_TAIL_LATCH_KEY, JSON.stringify(obj));
+    } catch (e) {}
+  }
+
+  triState.dwell = loadTriDwellState();
+  triState.tailLatch = loadTriTailLatch();
+
+  function lockTriTailCandidates(list, guard, triggerLabel) {
+    const bjt = getTriBjtNow();
+    const g = guard || getTriMarketGuardState();
+    const eligible = (list || []).filter((s) => s && !s.isHighChase && !s.isOneWord && !/ST|退/i.test(String(s.name || '')));
+    const sList = eligible.filter((s) => (s.tier || (s.score >= g.sThres ? 'S' : 'B')) === 'S');
+    let picked = sList.slice();
+    let poolKind = 'S级首发真龙';
+    if (!picked.length) {
+      picked = eligible.filter((s) => (s.tier || (s.score >= g.aThres ? 'A' : 'B')) === 'A').slice(0, 3);
+      poolKind = picked.length ? 'A级替补(今日无S级)' : '空仓观望(无达标S/A级)';
+    }
+    // Sort locked pool by steady dwell first, then score
+    picked.sort((a, b) => ((b.dwellStreak || 1) >= 2 ? 1 : 0) - ((a.dwellStreak || 1) >= 2 ? 1 : 0) || (b.score - a.score));
+    const snapItems = picked.slice(0, 6).map((s) => ({
+      code: s.code,
+      name: s.name,
+      themeName: s.themeName,
+      themeBk: s.themeBk || '',
+      themePct: s.themePct || 0,
+      themeAtkCnt: s.themeAtkCnt || 1,
+      price: s.price,
+      pct: s.pct,
+      pct5: s.pct5 || 0,
+      pct20: s.pct20 || 0,
+      flowYi: s.flowYi || 0,
+      flowRatio: s.flowRatio || 0,
+      amtYi: s.amtYi || 0,
+      turnPct: s.turnPct || 0,
+      volRatio: s.volRatio || 1,
+      cir: s.cir != null ? s.cir : 0.8,
+      score: s.score,
+      rawScore: s.rawScore || s.score,
+      tier: s.tier || 'S',
+      stageTag: s.stageTag || '',
+      stageCls: s.stageCls || '',
+      dwellStreak: s.dwellStreak || 1,
+      dwellTotalHits: s.dwellTotalHits || 1,
+      dwellFirstTime: s.dwellFirstTime || bjt.hmStr
+    }));
+    const payload = {
+      date: bjt.dateStr,
+      lockedAt: bjt.timeStr,
+      triggerLabel: triggerLabel || '手动尾盘锁存',
+      poolKind,
+      mktSeverity: g.severity || 'NORMAL',
+      items: snapItems
+    };
+    triState.tailLatch = payload;
+    saveTriTailLatch(payload);
+    renderTriTailLatchPanel();
+    if (window.__v166Bridge && window.__v166Bridge.showToast) {
+      window.__v166Bridge.showToast(`🔒 已锁存尾盘候选池 (${snapItems.length}只 · ${poolKind})`);
+    }
+    return payload;
+  }
+
+  function updateDwellAndAutoTailLatch(finalList, guard) {
+    const bjt = getTriBjtNow();
+    if (!triState.dwell || triState.dwell.date !== bjt.dateStr) {
+      triState.dwell = { date: bjt.dateStr, scanSeq: 0, lastTime: '', items: {}, recentlyDropped: [] };
+    }
+    const dw = triState.dwell;
+    const prevSeq = dw.scanSeq || 0;
+    const curSeq = prevSeq + 1;
+    dw.scanSeq = curSeq;
+    dw.lastTime = bjt.timeStr;
+
+    const g = guard || getTriMarketGuardState();
+    const curQualifiedCodes = new Set();
+
+    (finalList || []).forEach((s) => {
+      if (!s || !s.code) return;
+      const effTier = s.tier || (s.score >= g.sThres ? 'S' : (s.score >= g.aThres ? 'A' : 'B'));
+      const isSA = (effTier === 'S' || effTier === 'A') && !s.isHighChase && !s.isOneWord;
+      const prev = dw.items[s.code];
+      if (isSA) {
+        curQualifiedCodes.add(s.code);
+        const isConsecutive = prev && prev.lastSeenSeq === prevSeq;
+        const streak = isConsecutive ? (prev.streak + 1) : 1;
+        const sStreak = effTier === 'S' ? (isConsecutive ? ((prev.sStreak || 0) + 1) : 1) : 0;
+        const totalHits = prev ? (prev.totalHits + 1) : 1;
+        const firstSeenTime = (prev && prev.firstSeenTime) ? prev.firstSeenTime : bjt.hmStr;
+        dw.items[s.code] = {
+          code: s.code,
+          name: s.name,
+          themeName: s.themeName || '',
+          streak,
+          sStreak,
+          totalHits,
+          firstSeenTime,
+          lastSeenSeq: curSeq,
+          lastTier: effTier,
+          lastScore: s.score,
+          lastPrice: s.price,
+          lastPct: s.pct
+        };
+        s.dwellStreak = streak;
+        s.dwellSStreak = sStreak;
+        s.dwellTotalHits = totalHits;
+        s.dwellFirstTime = firstSeenTime;
+      } else {
+        s.dwellStreak = 0;
+        s.dwellSStreak = 0;
+        s.dwellTotalHits = prev ? prev.totalHits : 0;
+        s.dwellFirstTime = prev ? prev.firstSeenTime : '';
+      }
+    });
+
+    // 1-scan anti-flicker grace buffer: flag previously steady (streak>=2) S/A leaders that just dropped on this single scan
+    const dropped = [];
+    Object.values(dw.items).forEach((rec) => {
+      if (rec.lastSeenSeq === prevSeq && prevSeq > 0 && rec.streak >= 2 && !curQualifiedCodes.has(rec.code)) {
+        dropped.push({
+          code: rec.code,
+          name: rec.name,
+          themeName: rec.themeName,
+          prevStreak: rec.streak,
+          prevTier: rec.lastTier,
+          prevScore: rec.lastScore,
+          droppedAt: bjt.hmStr
+        });
+      }
+    });
+    dw.recentlyDropped = dropped.slice(0, 6);
+    saveTriDwellState(dw);
+
+    // Auto-latch at 14:40~15:05 BJT on weekdays (once per day)
+    if (bjt.isWeekday && bjt.hmNum >= 1440 && bjt.hmNum <= 1505) {
+      if (!triState.tailLatch || triState.tailLatch.date !== bjt.dateStr) {
+        lockTriTailCandidates(finalList, g, '14:40 自动定型锁存');
+      }
+    }
+    renderTriTailLatchPanel();
+  }
+
+  function renderTriTailLatchPanel() {
+    const statusEl = document.getElementById('v183DwellStatus');
+    const graceEl = document.getElementById('v183GraceDropBar');
+    const wrapEl = document.getElementById('v183TailLatchWrap');
+    const titleEl = document.getElementById('v183TailLatchTitle');
+    const gridEl = document.getElementById('v183TailLatchGrid');
+    const clearBtn = document.getElementById('btnTriLatchClear');
+    const bjt = getTriBjtNow();
+
+    const dw = triState.dwell || loadTriDwellState();
+    const curSeq = dw.scanSeq || 0;
+    const steadyItems = Object.values(dw.items || {}).filter((x) => x.lastSeenSeq === curSeq && curSeq > 0 && x.streak >= 2);
+    const steadyS = steadyItems.filter((x) => x.lastTier === 'S').length;
+    const flashItems = Object.values(dw.items || {}).filter((x) => x.lastSeenSeq === curSeq && curSeq > 0 && x.streak === 1);
+
+    const tl = triState.tailLatch;
+    const lockedToday = tl && tl.date === bjt.dateStr;
+
+    if (statusEl) {
+      const latchText = lockedToday
+        ? `<strong class="text-amber-300">🔒 今日尾盘池已于 ${tl.lockedAt.slice(0, 5)} 定型锁存 (${tl.items.length}只)</strong>`
+        : (bjt.hmNum >= 1440 ? '<span class="text-amber-200">⏰ 已过14:40，下次扫描将自动锁存尾盘S级池</span>' : '<span class="text-slate-400">14:40 将自动快照锁定尾盘S级池</span>');
+      statusEl.innerHTML = `今日第 <strong class="text-white">${curSeq}</strong> 轮扫描 · <span class="text-emerald-300 font-bold">稳驻≥2次 ${steadyItems.length}只</span>(S级${steadyS}只) · <span class="text-slate-400">新闪现 ${flashItems.length}只</span> · ${latchText}`;
+    }
+
+    if (graceEl) {
+      const drops = dw.recentlyDropped || [];
+      if (drops.length > 0) {
+        graceEl.classList.remove('hidden');
+        graceEl.innerHTML = `<span class="font-bold text-amber-300 shrink-0">⚠️ 1轮防闪烁缓冲（刚掉出硬门槛，暂观望不追）：</span>` +
+          drops.map((d) => `<span class="px-1.5 py-0.2 rounded bg-slate-900 border border-amber-500/35 text-amber-100">${d.name}(${d.code}) · 原稳驻${d.prevStreak}次/${d.prevTier}级${d.prevScore}分</span>`).join('');
+      } else {
+        graceEl.classList.add('hidden');
+      }
+    }
+
+    if (clearBtn) clearBtn.classList.toggle('hidden', !tl);
+
+    if (wrapEl && gridEl) {
+      if (tl && Array.isArray(tl.items)) {
+        wrapEl.classList.remove('hidden');
+        if (titleEl) {
+          const dayNote = tl.date === bjt.dateStr ? '今日' : `${tl.date} 留档`;
+          titleEl.textContent = `🔒 ${dayNote}尾盘定型候选池 · ${tl.triggerLabel} (${tl.lockedAt}) · ${tl.poolKind}`;
+        }
+        if (tl.items.length === 0) {
+          gridEl.innerHTML = '<div class="col-span-full text-[10.5px] text-slate-400 py-1">尾盘定型时无符合4道硬门槛的 S/A 级首发真龙，纪律空仓观望。</div>';
+        } else {
+          gridEl.innerHTML = tl.items.map((it, idx) => {
+            const pctCls = (it.pct || 0) >= 0 ? 'text-rose-400' : 'text-emerald-400';
+            const dwellLbl = (it.dwellStreak || 1) >= 3
+              ? `<span class="px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[9.5px] font-bold">🔥稳驻${it.dwellStreak}次</span>`
+              : ((it.dwellStreak || 1) === 2
+                ? `<span class="px-1 py-0.2 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/40 text-[9.5px] font-bold">✅复验2次</span>`
+                : `<span class="px-1 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-600 text-[9.5px]">首次锁存</span>`);
+            return `<div class="rounded-lg bg-slate-950/90 border border-amber-500/35 px-2.5 py-2 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1 flex-wrap">
+                  <span class="text-amber-300 font-extrabold">#${idx + 1}</span>
+                  <span class="font-extrabold text-white">${it.name}</span>
+                  <span class="text-[9.5px] font-mono text-slate-400">${it.code}</span>
+                  <span class="px-1 rounded bg-rose-500/25 text-rose-200 text-[9.5px] font-extrabold">${it.tier}级 ${it.score}分</span>
+                  ${dwellLbl}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5 truncate">${it.themeName} · 锁存价 ¥${Number(it.price || 0).toFixed(2)} (<span class="${pctCls}">${(it.pct || 0) >= 0 ? '+' : ''}${Number(it.pct || 0).toFixed(2)}%</span>)</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-tri-plan-code="${it.code}" class="px-1.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[10px] font-extrabold cursor-pointer">📍买卖点</button>
+                <button type="button" data-tri-add-code="${it.code}" data-tri-add-name="${it.name}" class="px-1.5 py-1 rounded bg-emerald-600/85 hover:bg-emerald-500 text-white text-[10px] font-bold cursor-pointer">＋自选</button>
+              </div>
+            </div>`;
+          }).join('');
+        }
+      } else {
+        wrapEl.classList.add('hidden');
+      }
+    }
+  }
 
   function triJsonp(url, timeoutMs, cbParam) {
     return new Promise((resolve, reject) => {
@@ -25357,7 +25956,7 @@
   function applyMarketGuardToLeader(cand, guard) {
     const base = Number.isFinite(cand.rawScore) ? cand.rawScore : cand.score;
     const opt1El = document.getElementById('triOpt1Chk');
-    const opt1On = opt1El ? opt1El.checked : true;
+    const opt1On = opt1El ? opt1El.checked : false;
     const themeStrong = (cand.themePct >= 1.5) || (cand.themeFlowYi >= 5.0);
     const isCounterLeader = (cand.relPct >= 2.5 || cand.pct >= 4.0) && (cand.flowYi > 0 || (cand.sFlow || 0) >= 72);
     let mult = 1.0;
@@ -25375,6 +25974,7 @@
     let tier = 'B';
     let sDowngraded = false;
     let sRescued = false;
+    let sLatched = false;
     if (adjScore >= effSThres) {
       if (themeOkForS) {
         tier = 'S';
@@ -25386,14 +25986,40 @@
     } else if (adjScore >= guard.aThres) {
       tier = 'A';
     }
+
+    // v17.6.2 Intraday S-Tier Latch for sealed limit-up stocks (prevents S <-> B flickering on refresh)
+    try {
+      const LATCH_KEY = 'a_share_v1762_tri_s_latch_v1';
+      const bjtNow = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000);
+      const dayKey = `${bjtNow.getFullYear()}-${String(bjtNow.getMonth() + 1).padStart(2, '0')}-${String(bjtNow.getDate()).padStart(2, '0')}`;
+      let store = {};
+      try { store = JSON.parse(localStorage.getItem(LATCH_KEY) || '{}') || {}; } catch (_) { store = {}; }
+      if (store.date !== dayKey || !store.codes || typeof store.codes !== 'object') {
+        store = { date: dayKey, codes: {} };
+      }
+      if (tier === 'S' && cand.isLimitUp && cand.code) {
+        const prevMax = Number(store.codes[cand.code]) || 0;
+        if (adjScore > prevMax || !store.codes[cand.code]) {
+          store.codes[cand.code] = Math.max(adjScore, effSThres);
+          localStorage.setItem(LATCH_KEY, JSON.stringify(store));
+        }
+      } else if (tier !== 'S' && cand.isLimitUp && cand.code && store.codes[cand.code]) {
+        // Still sealed at limit-up and already achieved S-tier today -> latch as S
+        tier = 'S';
+        sLatched = true;
+      }
+    } catch (_) {}
+
+    const finalScore = sLatched ? Math.max(adjScore, effSThres) : adjScore;
     return {
       ...cand,
       rawScore: base,
       mktDiscount: mult,
-      score: adjScore,
+      score: finalScore,
       tier,
       sDowngraded,
       sRescued,
+      sLatched,
       counterTag: guard.isWeak ? guard.counterTag : '',
       sThres: effSThres,
       aThres: guard.aThres
@@ -25409,6 +26035,9 @@
         .sort((a, b) => b.score - a.score);
       renderLeadersTable();
       syncCrossTabStrips();
+      if (window.__v18Quant && typeof window.__v18Quant.renderCollinearity === 'function') {
+        try { window.__v18Quant.renderCollinearity(finalList); } catch (e) {}
+      }
     }
   }
 
@@ -25433,9 +26062,18 @@
     } else if (triState.mode === 'news_hit') {
       list = list.filter((s) => s.directNewsHit || (s.matchedKws && s.matchedKws.length > 0));
     }
+    if (triState.steadyOnly) {
+      list = list.filter((s) => (s.dwellStreak || 0) >= 2);
+    }
     const top = list.slice(0, 12);
     if (!top.length) {
-      tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-400">当前筛选模式下暂无通过4道硬门槛的标的（弱势市场中空仓观望优于硬买杂毛），可切换「综合全榜」或稍后重扫。</td></tr>';
+      const scanCnt = (triState.dwell && triState.dwell.scanSeq) || 0;
+      const msg = triState.steadyOnly
+        ? (scanCnt < 2
+          ? '已开启「🛡️ 仅看稳驻(≥2次)」：当前仅完成第 1 次扫描，请再点一次「⚡ 一键全市场抓首发真龙」（或开启 60s 自动扫描）完成二次复验后，稳驻真龙将自动浮现。'
+          : '已开启「🛡️ 仅看稳驻(≥2次)」：当前暂无连续 2 次稳居 S/A 级的标的（说明盘中多为短时闪现脉冲），建议继续观望或关闭稳驻开关查看全部。')
+        : '当前筛选模式下暂无通过4道硬门槛的标的（弱势市场中空仓观望优于硬买杂毛），可切换「综合全榜」或稍后重扫。';
+      tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">${msg}</td></tr>`;
       return;
     }
 
@@ -25443,7 +26081,7 @@
     tbody.innerHTML = top.map((s, idx) => {
       const effTier = s.tier || (s.score >= guard.sThres ? 'S' : (s.score >= guard.aThres ? 'A' : 'B'));
       const tierBadge = effTier === 'S'
-        ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/50 text-[10px] font-extrabold">${s.sRescued ? '👑 S级(逆势真龙)' : '👑 S级真龙'}</span>`
+        ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/50 text-[10px] font-extrabold">${s.sLatched ? '🔒 S级(封板锁存)' : (s.sRescued ? '👑 S级(逆势真龙)' : '👑 S级真龙')}</span>`
         : (effTier === 'A'
           ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[10px] font-bold">${s.sDowngraded ? '🛡️ A级(弱市降级)' : '🔥 A级强共识'}</span>`
           : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600 text-[10px] font-semibold">👀 B级观察(不出击)</span>');
@@ -25453,6 +26091,17 @@
         : '';
       const counterBadge = s.counterTag
         ? `<span class="px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-500/50 text-[9.5px] font-extrabold">${s.counterTag}</span>`
+        : '';
+      const dStreak = Number(s.dwellStreak) || 0;
+      const dTotal = Number(s.dwellTotalHits) || dStreak;
+      const dFirst = s.dwellFirstTime || '';
+      const dwellTip = dFirst ? `首次进榜 ${dFirst} · 今日累计进榜 ${dTotal} 次` : '首次进榜，建议等下1~2次刷新复验不掉榜再操作';
+      const dwellBadge = (effTier === 'S' || effTier === 'A') && !s.isHighChase && !s.isOneWord
+        ? (dStreak >= 3
+          ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/55 text-[9.5px] font-extrabold" title="${dwellTip}">🔥 稳驻${dStreak}次</span>`
+          : (dStreak === 2
+            ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 border border-cyan-400/45 text-[9.5px] font-bold" title="${dwellTip}">✅ 复验2次</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-amber-200/90 border border-amber-500/35 text-[9.5px] font-semibold" title="${dwellTip}">⏱ 新闪现(观望)</span>`))
         : '';
       const pctCls = s.pct >= 0 ? 'text-rose-400' : 'text-emerald-400';
       const flowCls = s.flowYi >= 0 ? 'text-rose-300' : 'text-emerald-300';
@@ -25464,7 +26113,13 @@
       const tags = [];
       if (s.sectorRank && s.sectorRank <= 2) tags.push(`🏆板块#${s.sectorRank}`);
       if (spd >= 0.8) tags.push(`⚡5m+${spd.toFixed(1)}%`);
-      if (s.directNewsHit) tags.push('📌新闻直连');
+      if (s.buzzMultiHit && s.buzzMatchedThemes && s.buzzMatchedThemes.length) {
+        tags.push(`🔥🔥跨${s.buzzMatchedThemes.length}题材舆情`);
+      } else if (s.buzzDirectHit && s.buzzMatchedThemes && s.buzzMatchedThemes.length) {
+        tags.push(`🔥舆情·${s.buzzMatchedThemes[0].slice(0, 5)}`);
+      } else if (s.directNewsHit) {
+        tags.push('📌新闻直连');
+      }
       if (s.matchedKws && s.matchedKws.length) tags.push(s.matchedKws[0]);
       if (s.macroTag) tags.push(s.macroTag);
 
@@ -25480,6 +26135,7 @@
             <span class="text-[10px] font-mono text-slate-400">${s.code}</span>
             ${stageBadge}
             ${tierBadge}
+            ${dwellBadge}
             ${counterBadge}
           </div>
           <div class="text-[10px] text-indigo-300 mt-0.5">${s.themeName} (${s.themePct >= 0 ? '+' : ''}${(s.themePct || 0).toFixed(2)}% · 进攻${s.themeAtkCnt || 1}只)</div>
@@ -25629,12 +26285,126 @@
     });
   }
 
-  function inferThemeNameForSinaStock(code, name) {
-    for (const t of TRI_THEMES) {
-      if (t.kw && t.kw.some((k) => k.length >= 2 && name.includes(k))) return t.name;
-    }
-    return '全市场强势股';
+  const TRI_IND_CACHE_KEY = 'a_share_v18_ind_cache_v1';
+  const triIndMemoryCache = (() => {
+    const m = new Map();
+    try {
+      const raw = JSON.parse(localStorage.getItem(TRI_IND_CACHE_KEY) || '{}');
+      Object.entries(raw || {}).forEach(([k, v]) => { if (v && typeof v === 'string') m.set(k, v); });
+    } catch (e) {}
+    return m;
+  })();
+
+  function saveTriIndCache() {
+    try {
+      const obj = {};
+      let cnt = 0;
+      triIndMemoryCache.forEach((v, k) => { if (cnt++ < 1500) obj[k] = v; });
+      localStorage.setItem(TRI_IND_CACHE_KEY, JSON.stringify(obj));
+    } catch (e) {}
   }
+
+  const EXTRA_IND_RULES = [
+    { ind: '半导体', kw: ['半导体', '芯片', '微电子', '晶圆', '封测', '存储', '国民技术', '兆易', '韦尔', '北方华创', '中微', '拓荆', '盛美', '长川', '通富', '华天', '士兰', '扬杰', '捷捷', '瑞芯微', '全志', '北京君正', '寒武纪', '龙芯'] },
+    { ind: '光学光电子', kw: ['光学', '光电', '极米', '显示', '面板', '京东方', 'TCL', '维信诺', '深天马', '水晶', '欧菲', '联创', '三安', '利亚德', '洲明', '艾比森', '聚飞', '瑞丰'] },
+    { ind: '消费电子/PCB', kw: ['电子', '精密', '立讯', '歌尔', '蓝思', '领益', '鹏鼎', '东山', '深南', '沪电', '胜宏', '生益', '景旺', '崇达', '兴森', '世运', '超声', '欣旺达', '德赛', '传音', '漫步者', '安克'] },
+    { ind: '通信设备', kw: ['通信', '光迅', '中际', '新易盛', '天孚', '太辰光', '博创', '剑桥', '烽火', '中兴', '亨通', '中天', '长飞', '移远', '广和通', '美格', '盛路', '硕贝德', '信维'] },
+    { ind: '计算机/软件', kw: ['软件', '信息', '数据', '网络', '科技', '智能', '云', '神州', '荣联', '恒为', '拓维', '润和', '软通', '诚迈', '中国软件', '太极', '浪潮', '中科曙光', '紫光', '金山', '用友', '广联达', '科大讯飞', '同花顺', '东方财富', '恒生'] },
+    { ind: '通用设备/机器人', kw: ['机械', '机床', '重工', '装备', '自动化', '机器人', '拓斯达', '埃斯顿', '汇川', '绿的', '双环', '鸣志', '柯力', '步科', '雷赛', '中大力德', '秦川', '沈阳机床', '华中数控', '巨轮', '博实', '伊之密', '纽威'] },
+    { ind: '汽车零部件', kw: ['汽车', '汽配', '车', '兆丰', '万里扬', '伯特利', '拓普', '旭升', '爱柯迪', '文灿', '嵘泰', '保隆', '经纬', '德赛西威', '均胜', '华域', '福耀', '星宇', '新泉', '继峰', '双林', '贝斯特', '精锻'] },
+    { ind: '电力新能源', kw: ['电力', '能源', '光伏', '风电', '锂电', '储能', '电池', '电气', '宁德', '比亚迪', '阳光', '隆基', '通威', '晶澳', '天合', '阿特斯', '锦浪', '固德威', '德业', '派能', '亿纬', '国轩', '恩捷', '天赐', '新宙邦', '当升', '容百', '特变', '许继', '平高', '国电', '金风', '明阳'] },
+    { ind: '医药生物', kw: ['医药', '药业', '制药', '生物', '医疗', '健康', '哈三联', '恒瑞', '迈瑞', '药明', '片仔癀', '云南白药', '同仁堂', '华润', '复星', '智飞', '沃森', '长春高新', '爱尔', '联影', '鱼跃', '九安', '以岭', '众生', '特一', '新华制药'] },
+    { ind: '化学制品/新材料', kw: ['化工', '化学', '新材', '材料', '双星新材', '化纤', '塑料', '氟', '钛', '万华', '荣盛', '恒力', '桐昆', '新凤鸣', '卫星', '宝丰', '巨化', '永和', '三美', '多氟多', '天际', '龙佰', '中核钛白', '合盛', '新安', '兴发', '云天化'] },
+    { ind: '家居用品', kw: ['家居', '家纺', '家具', '木业', '卫浴', '匠心家居', '顾家', '欧派', '索菲亚', '志邦', '金牌', '喜临门', '梦百合', '慕思', '公牛', '好太太', '乐歌', '恒林', '永艺', '致欧'] },
+    { ind: '纺织服装', kw: ['服饰', '服装', '纺织', '鞋', '朗姿', '锦泓', '报喜鸟', '比音勒芬', '海澜', '森马', '太平鸟', '雅戈尔', '罗莱', '富安娜', '水星', '华利', '申洲', '伟星'] },
+    { ind: '造纸印刷', kw: ['纸业', '纸', '包装', '印刷', '仙鹤', '太阳纸业', '山鹰', '博汇', '晨鸣', '岳阳林纸', '五洲特纸', '华旺', '裕同', '合兴', '劲嘉', '东风'] },
+    { ind: '国防军工', kw: ['军工', '航空', '航天', '船舶', '雷达', '防务', '中航', '航发', '中国船舶', '中国重工', '光启', '中兵', '北方导航', '洪都', '成飞', '沈飞', '西飞', '振华', '紫光国微', '菲利华', '西部超导'] },
+    { ind: '有色金属', kw: ['有色', '黄金', '铜', '铝', '锂', '稀土', '矿业', '紫金', '洛阳钼业', '山东黄金', '中金黄金', '赤峰', '银泰', '山金', '江西铜业', '云南铜业', '铜陵', '中国铝业', '云铝', '神火', '天齐', '赣锋', '北方稀土', '盛和', '华友', '洛钼'] },
+    { ind: '大消费/食饮', kw: ['食品', '饮料', '酒', '乳业', '农业', '牧业', '餐饮', '旅游', '零售', '百货', '茅台', '五粮液', '泸州', '汾酒', '洋河', '古井', '伊利', '蒙牛', '海天', '千禾', '安井', '绝味', '洽洽', '三只松鼠', '盐津', '劲仔', '牧原', '温氏', '永辉', '王府井', '中免'] },
+    { ind: '传媒游戏', kw: ['传媒', '游戏', '影视', '出版', '广告', '文化', '娱乐', '光线', '万达', '华策', '芒果', '分众', '三七', '世纪华通', '恺英', '神州泰岳', '昆仑万维', '中文在线', '掌趣', '汤姆猫', '人民网', '新华网'] },
+    { ind: '地产基建', kw: ['地产', '置业', '建设', '建筑', '水泥', '建材', '工程', '万科', '保利', '招商蛇口', '金地', '新城', '滨江', '中国建筑', '中国交建', '中国电建', '中国铁建', '中国中铁', '海螺', '东方雨虹', '北新建材', '三棵树'] },
+    { ind: '大金融', kw: ['银行', '证券', '保险', '信托', '金控', '期货', '工商', '建设银行', '农业银行', '中国银行', '招商银行', '平安', '中信', '华泰', '国泰', '海通', '广发', '东方', '浙商', '天风', '太平洋', '首创', '中国人寿', '太保', '新华保险'] }
+  ];
+
+  function isGenericThemeLabel(t) {
+    const s = String(t || '').trim();
+    return !s || s === '全市场强势股' || s === '全市场主线' || s === '其他主线' || s === '其他';
+  }
+
+  function inferThemeNameForSinaStock(code, name) {
+    const c = String(code || '').trim();
+    if (c && triIndMemoryCache.has(c)) {
+      const cached = triIndMemoryCache.get(c);
+      if (!isGenericThemeLabel(cached)) return cached;
+    }
+    const nm = String(name || '').trim();
+    for (const t of TRI_THEMES) {
+      if (t.kw && t.kw.some((k) => k.length >= 2 && nm.includes(k))) return t.name;
+    }
+    for (const r of EXTRA_IND_RULES) {
+      if (r.kw.some((k) => k.length >= 2 && nm.includes(k))) return r.ind;
+    }
+    return '其他主线';
+  }
+
+  async function resolveRealIndustriesBatch(items) {
+    if (!Array.isArray(items) || !items.length) return;
+    // Step 1: Apply cache + keyword inference first
+    const unresolved = [];
+    items.forEach((it) => {
+      if (!it || !it.code) return;
+      const code = String(it.code).trim();
+      const cur = it.theme || it.indName || '';
+      if (!isGenericThemeLabel(cur)) {
+        triIndMemoryCache.set(code, cur);
+        return;
+      }
+      if (triIndMemoryCache.has(code) && !isGenericThemeLabel(triIndMemoryCache.get(code))) {
+        const hit = triIndMemoryCache.get(code);
+        if ('theme' in it) it.theme = hit;
+        if ('indName' in it) it.indName = hit;
+        return;
+      }
+      unresolved.push(it);
+    });
+
+    if (!unresolved.length) return;
+
+    // Step 2: Query Eastmoney batch ulist.np/get (fields=f12,f14,f100) for exact official industry names
+    const uniqueCodes = Array.from(new Set(unresolved.map((x) => String(x.code).trim())));
+    for (let i = 0; i < uniqueCodes.length; i += 45) {
+      const chunk = uniqueCodes.slice(i, i + 45);
+      const secids = chunk.map((c) => ((/^(6|9)/.test(c) ? '1.' : '0.') + c)).join(',');
+      const u = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&fields=f12,f14,f100&secids=${encodeURIComponent(secids)}&_=${Date.now()}`;
+      try {
+        const res = await triJsonp(u, 4500);
+        const diff = (res && res.data && res.data.diff) || [];
+        const rows = Array.isArray(diff) ? diff : Object.values(diff);
+        rows.forEach((row) => {
+          const c = String(row && row.f12 || '').trim();
+          const ind = String(row && row.f100 || '').trim();
+          if (c && ind && !isGenericThemeLabel(ind)) {
+            triIndMemoryCache.set(c, ind);
+          }
+        });
+      } catch (e) {}
+    }
+
+    // Step 3: Apply resolved Eastmoney industry or fallback keyword inference
+    unresolved.forEach((it) => {
+      const code = String(it.code).trim();
+      let resolved = triIndMemoryCache.get(code);
+      if (!resolved || isGenericThemeLabel(resolved)) {
+        resolved = inferThemeNameForSinaStock(code, it.name || '');
+        if (!isGenericThemeLabel(resolved)) triIndMemoryCache.set(code, resolved);
+      }
+      if ('theme' in it) it.theme = resolved;
+      if ('indName' in it) it.indName = resolved;
+    });
+    saveTriIndCache();
+  }
+
+  window.__triResolveIndustriesBatch = resolveRealIndustriesBatch;
 
   // Tier-2 Full-Market Fallback: Sina All-A-Share Gainers Top80 + Turnover Top80 + Active TurnoverRatio Top60 + Optional Sina MoneyFlow Top80
   async function fetchSinaFullMarketFallback(merged, hitSrcs) {
@@ -25752,6 +26522,15 @@
         }
       });
     });
+
+    // v18.2 Enrich top 45 attacking candidates with real Eastmoney f100 / keyword industries so themes never collapse into '全市场强势股'
+    const topForInd = Array.from(merged.values())
+      .filter((s) => s.pct > 0 && s.amtYi >= 1.0)
+      .sort((a, b) => (b.pct * 0.5 + b.flowRatio * 0.5) - (a.pct * 0.5 + a.flowRatio * 0.5))
+      .slice(0, 45);
+    if (topForInd.length > 0) {
+      await resolveRealIndustriesBatch(topForInd).catch(() => {});
+    }
 
     // v17.4.1 Enrich top 28 attacking candidates with real 25-day K-lines to compute true 5d/20d trend & MA20
     const toEnrich = Array.from(merged.values())
@@ -25931,6 +26710,285 @@
     return null;
   }
 
+  // ==================== v17.8 Auto-Fetched Public Sentiment / Buzz & Cross-Theme Resonance ====================
+  const TRI_BUZZ_KEY = 'a_share_v177_tri_buzz_v1';
+  const TRI_BUZZ_SAMPLE = `①自主可控/华为链等-华为全球创新产品发布会定档12月10日，昇腾开源软件大会12月12日在北京举办；（华胜天成、众诚科技、中国长城、四川长虹、利和兴、拓维信息、诚迈科技、深圳华强、世纪鼎利等）
+②泛消费-政治局：把实施扩大内需战略和就业优先战略摆在突出位置（新华传媒、金徽酒、西安饮食、会稽山、古越龙山、家家悦等）
+③信息安全/量子科技-OpenAI与Anthropic将后量子密码迁移提前至2027年上半年；（格尔软件、麒麟信安、长虹美菱、华立股份、电科网安、神州信息、众诚科技等）
+④机器人-特斯拉Optimus V2.5首次面向英国公众开放展示；（利和兴、天元智能、众诚科技、夏厦精密、盛视科技、恒而达、竞业达、华翔股份等）
+⑤操作系统-2026鸿蒙星光盛典晚会，国产操作系统加速替代；（麒麟信安、诚迈科技、中国软件、拓维信息、常山北明等）`;
+
+  const TRI_BUZZ_SKIP_CONCEPTS = new Set([
+    '融资融券', '深股通', '沪股通', '转融券标的', '富时罗素', 'MSCI中国', '标准普尔',
+    '昨日涨停', '昨日连板', '昨日触板', '昨日涨停_含一字', '百元股', '机构重仓',
+    '证金持股', '社保重仓', 'QFII重仓', '破净股', '低价股', '次新股', '注册制次新股',
+    '创业板综', '深成500', '中证500', '上证380', '上证180_', '沪深300_', 'HS300_',
+    '基金重仓', '股权激励', '参股券商', '参股银行', '预盈预增', '预亏预减', '送转预期'
+  ]);
+
+  let autoBuzzCache = {
+    ts: 0,
+    timeStr: '',
+    themes: [],
+    stockMap: new Map(),
+    previewLines: []
+  };
+
+  function parseTriBuzzText(raw) {
+    const txt = String(raw || '').trim();
+    const stockMap = new Map();
+    const themes = [];
+    if (!txt) return { themes, stockMap };
+    const blocks = txt.split(/(?=[①②③④⑤⑥⑦⑧⑨⑩]|\n\s*\d+[.、)])/).map((s) => s.trim()).filter(Boolean);
+    blocks.forEach((blk) => {
+      const clean = blk.replace(/^[①②③④⑤⑥⑦⑧⑨⑩\d]+[.、)\s]*/, '').trim();
+      if (clean.length < 4) return;
+      const tMatch = clean.match(/^([^—\-:：(\（\n]{2,18})/);
+      const themeName = tMatch ? tMatch[1].replace(/等$/, '').trim() : '私域舆情';
+      const parenMatches = clean.match(/[（(]([^）)]+)[）)]/g) || [];
+      const stocks = [];
+      parenMatches.forEach((pm) => {
+        const inner = pm.slice(1, -1).replace(/等$/g, '');
+        inner.split(/[、,，\s\/]+/).forEach((nm) => {
+          const s = nm.trim().replace(/等$/, '');
+          if (s.length >= 2 && s.length <= 6 && /^[\u4e00-\u9fa5A-Za-z0-9]+$/.test(s)) {
+            stocks.push(s);
+            if (!stockMap.has(s)) stockMap.set(s, new Set());
+            stockMap.get(s).add(themeName);
+          }
+        });
+      });
+      if (stocks.length > 0 || themeName) {
+        themes.push({ name: themeName, stocks, raw: clean, source: '私域补充' });
+      }
+    });
+    return { themes, stockMap };
+  }
+
+  async function fetchAutoMarketSentimentBuzz(existingNewsList) {
+    const bridge = window.__v166Bridge || {};
+    const themeBuckets = new Map(); // themeName -> { name, stocks: Set, reason, source }
+    const addThemeStock = (tName, sName, reason, source) => {
+      const tn = String(tName || '').trim();
+      const sn = String(sName || '').trim();
+      if (!tn || sn.length < 2 || sn.length > 6 || sn.includes('ST') || sn.includes('退')) return;
+      if (!themeBuckets.has(tn)) {
+        themeBuckets.set(tn, { name: tn, stocks: new Set(), reason: reason || '', source: source || '全网舆情' });
+      }
+      const b = themeBuckets.get(tn);
+      b.stocks.add(sn);
+      if (!b.reason && reason) b.reason = reason;
+    };
+
+    // Source 1: Eastmoney Concept Boards Hot Rank (m:90+t:3+f:!50)
+    const conceptPromise = (async () => {
+      try {
+        const path = `/api/qt/clist/get?pn=1&pz=35&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=${encodeURIComponent('m:90+t:3+f:!50')}&fields=f12,f14,f3,f62,f128,f140&_=${Date.now()}`;
+        const res = (typeof bridge.emClistJsonp === 'function')
+          ? await bridge.emClistJsonp(path, 6000)
+          : await triJsonp('https://push2.eastmoney.com' + path, 6000);
+        const rawDiff = res && res.data && res.data.diff;
+        const rows = Array.isArray(rawDiff) ? rawDiff : (rawDiff && typeof rawDiff === 'object' ? Object.values(rawDiff) : []);
+        const hotConcepts = rows
+          .filter((r) => r && r.f14 && !TRI_BUZZ_SKIP_CONCEPTS.has(String(r.f14).trim()) && Number(r.f3) > 0.8)
+          .slice(0, 6);
+
+        hotConcepts.forEach((c) => {
+          const cname = String(c.f14).trim();
+          const leadName = String(c.f128 || '').trim();
+          const pct = Number(c.f3) || 0;
+          const flowYi = (Number(c.f62) || 0) / 1e8;
+          if (leadName) {
+            addThemeStock(cname, leadName, `概念领涨 +${pct.toFixed(2)}% · 主力净流 ${flowYi >= 0 ? '+' : ''}${flowYi.toFixed(1)}亿`, '东财概念热榜');
+          }
+        });
+
+        // Pull top 6 active stocks for Top 4 hot concept boards so multi-theme overlaps are discovered automatically
+        for (let i = 0; i < Math.min(4, hotConcepts.length); i++) {
+          const hc = hotConcepts[i];
+          const cname = String(hc.f14).trim();
+          if (i > 0) await new Promise((r) => setTimeout(r, 110));
+          const list = await fetchBkConstituents(String(hc.f12), cname);
+          list.slice(0, 6).forEach((st) => {
+            if (st.pct >= 2.0 || st.flowYi > 0.1) {
+              addThemeStock(cname, st.name, `概念涨 +${(Number(hc.f3) || 0).toFixed(2)}%`, '东财概念热榜');
+            }
+          });
+        }
+      } catch (e) {}
+    })();
+
+    // Source 2: Eastmoney Limit-Up Pool (今日/最近交易日涨停梯队主线)
+    const ztPromise = (async () => {
+      try {
+        const nowBjt = new Date(Date.now() + 8 * 3600 * 1000);
+        const ymd = nowBjt.toISOString().slice(0, 10).replace(/-/g, '');
+        const d = await new Promise((resolve) => {
+          const cb = '__triZtBuzzCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e5);
+          const sc = document.createElement('script');
+          const timer = setTimeout(() => { delete window[cb]; try { sc.remove(); } catch (e) {} resolve(null); }, 5500);
+          window[cb] = (res) => { clearTimeout(timer); delete window[cb]; try { sc.remove(); } catch (e) {} resolve(res); };
+          sc.onerror = () => { clearTimeout(timer); delete window[cb]; try { sc.remove(); } catch (e) {} resolve(null); };
+          sc.src = `https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989&dpt=wz.ztzt&Pageindex=0&pagesize=150&sort=lbc:desc&date=${ymd}&cb=${cb}`;
+          document.head.appendChild(sc);
+        });
+        const pool = (d && d.data && Array.isArray(d.data.pool)) ? d.data.pool : [];
+        const byBk = new Map();
+        pool.forEach((p) => {
+          const bk = String(p.hybk || '').trim();
+          const nm = String(p.n || '').trim();
+          if (!bk || !nm || nm.includes('ST')) return;
+          if (!byBk.has(bk)) byBk.set(bk, []);
+          byBk.get(bk).push({ name: nm, lbc: Number(p.lbc) || 1 });
+        });
+        Array.from(byBk.entries())
+          .sort((a, b) => b[1].length - a[1].length)
+          .slice(0, 5)
+          .forEach(([bk, arr]) => {
+            arr.slice(0, 6).forEach((item) => {
+              addThemeStock(bk, item.name, `全市场涨停 ${arr.length} 家抱团主线`, '涨停池舆情');
+            });
+          });
+      } catch (e) {}
+    })();
+
+    // Source 3: Eastmoney Stock Popularity / Guba Hot Rank Top 30 (人气热股榜)
+    const popPromise = (async () => {
+      try {
+        const resp = await fetch('https://emappdata.eastmoney.com/stockrank/getAllCurrentList', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appId: 'appId01', globalId: '786e4c21-70dc-435a-93bb-38', marketType: '', pageNo: 1, pageSize: 30 })
+        });
+        if (resp && resp.ok) {
+          const j = await resp.json();
+          const list = (j && j.data) || [];
+          list.forEach((item) => {
+            const code = String(item.sc || '').replace(/^(SH|SZ|BJ)/i, '');
+            const matched = (triState.lastRawPool || []).find((x) => x.code === code);
+            if (matched) {
+              addThemeStock('东财全网人气热股Top30', matched.name, '散户与社区讨论热度前30', '人气热股榜');
+            }
+          });
+        }
+      } catch (e) {}
+    })();
+
+    await Promise.all([conceptPromise, ztPromise, popPromise]);
+
+    // Source 4: 7x24 Fast News Headline Catalyst Matching
+    const newsArr = Array.isArray(existingNewsList) && existingNewsList.length ? existingNewsList : await fetchLatestNewsMultiSource();
+    if (newsArr.length) {
+      TRI_THEMES.forEach((t) => {
+        const hitNews = newsArr.filter((n) => t.kw.some((k) => n.text.includes(k)));
+        if (hitNews.length >= 2) {
+          const sampleHeadline = hitNews[0].title.slice(0, 26);
+          (triState.lastRawPool || []).forEach((st) => {
+            if (st.pct >= 2.0 && ((st.indName && st.indName.includes(t.name.slice(0, 2))) || t.kw.some((k) => hitNews.some((hn) => hn.text.includes(st.name))))) {
+              addThemeStock(t.name, st.name, `7×24快讯高频催化(${hitNews.length}条): ${sampleHeadline}`, '7×24快讯催化');
+            }
+          });
+        }
+      });
+    }
+
+    const themes = Array.from(themeBuckets.values())
+      .map((b) => ({ name: b.name, stocks: Array.from(b.stocks), reason: b.reason, source: b.source }))
+      .filter((t) => t.stocks.length > 0)
+      .slice(0, 8);
+
+    const stockMap = new Map();
+    const previewLines = [];
+    const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+    themes.forEach((t, idx) => {
+      t.stocks.forEach((sn) => {
+        if (!stockMap.has(sn)) stockMap.set(sn, new Set());
+        stockMap.get(sn).add(t.name);
+      });
+      previewLines.push(`${circled[idx] || (idx + 1) + '.'}${t.name}${t.reason ? ' - ' + t.reason : ''}（${t.stocks.slice(0, 8).join('、')}）`);
+    });
+
+    autoBuzzCache = {
+      ts: Date.now(),
+      timeStr: new Date().toTimeString().slice(0, 8),
+      themes,
+      stockMap,
+      previewLines
+    };
+    return autoBuzzCache;
+  }
+
+  function loadTriBuzzState() {
+    // Merge Auto-Fetched Public Market Sentiment + Optional User Private Supplement
+    const mergedThemes = [...(autoBuzzCache.themes || [])];
+    const mergedStockMap = new Map();
+    (autoBuzzCache.stockMap || new Map()).forEach((set, name) => {
+      mergedStockMap.set(name, new Set(set));
+    });
+
+    let manualRaw = '';
+    try {
+      manualRaw = localStorage.getItem(TRI_BUZZ_KEY) || '';
+    } catch (e) {}
+
+    if (manualRaw.trim()) {
+      const parsedManual = parseTriBuzzText(manualRaw);
+      parsedManual.themes.forEach((mt) => mergedThemes.push(mt));
+      parsedManual.stockMap.forEach((set, name) => {
+        if (!mergedStockMap.has(name)) mergedStockMap.set(name, new Set());
+        set.forEach((t) => mergedStockMap.get(name).add(t));
+      });
+    }
+
+    return {
+      raw: manualRaw,
+      autoTime: autoBuzzCache.timeStr || '',
+      autoPreview: autoBuzzCache.previewLines || [],
+      themes: mergedThemes,
+      stockMap: mergedStockMap
+    };
+  }
+
+  function renderTriBuzzSummaryUi(buzzObj) {
+    const sumEl = document.getElementById('triBuzzSummary');
+    const ovEl = document.getElementById('triBuzzOverlapTags');
+    const prevEl = document.getElementById('triBuzzAutoPreview');
+    const timeEl = document.getElementById('triBuzzAutoTime');
+    const inp = document.getElementById('triBuzzInput');
+    if (inp && !inp.value && buzzObj.raw) inp.value = buzzObj.raw;
+
+    const themeCnt = buzzObj.themes.length;
+    const stockCnt = buzzObj.stockMap.size;
+    const multi = Array.from(buzzObj.stockMap.entries())
+      .map(([name, set]) => ({ name, themes: Array.from(set) }))
+      .filter((x) => x.themes.length >= 2)
+      .sort((a, b) => b.themes.length - a.themes.length);
+
+    if (timeEl && buzzObj.autoTime) {
+      timeEl.textContent = `已自动同步 (${buzzObj.autoTime})`;
+    }
+    if (prevEl) {
+      prevEl.textContent = (buzzObj.autoPreview && buzzObj.autoPreview.length)
+        ? buzzObj.autoPreview.join('\n')
+        : '点击「🔄 立即自动抓舆情」或「⚡ 一键全市场抓首发真龙」自动汇总当日全网舆情主线与跨题材共振龙头。';
+    }
+    if (sumEl) {
+      if (stockCnt > 0) {
+        const topMultiStr = multi.length > 0
+          ? ` · 共振龙头: ${multi.slice(0, 3).map((m) => `${m.name}(${m.themes.length}题材)`).join('、')}`
+          : '';
+        sumEl.textContent = `已自动抓取 ${themeCnt} 大舆情主线 · ${stockCnt} 只热度标的${topMultiStr}`;
+      } else {
+        sumEl.textContent = '全网舆情自动抓取中（随三模扫描自动实时拉取概念热榜、快讯催化与涨停主线）';
+      }
+    }
+    if (ovEl) {
+      ovEl.innerHTML = multi.length > 0
+        ? `<span class="text-rose-300 font-bold">🔥🔥 跨题材核心共振(${multi.length}只):</span>` + multi.slice(0, 10).map((m) => `<span class="px-1.5 py-0.2 rounded bg-rose-950/85 text-rose-200 border border-rose-500/45 font-bold" title="覆盖题材：${m.themes.join(' + ')}">${m.name}(${m.themes.length}题材)</span>`).join('')
+        : '<span>自动识别跨题材核心共振：同一只股在 ≥2 个舆情题材同时出现时自动打标加分</span>';
+    }
+  }
+
   async function runTriModuleResonanceScan() {
     if (triState.scanning) return;
     triState.scanning = true;
@@ -25999,6 +27057,10 @@
           ? '<span class="text-slate-400">新闻催化确认词:</span>' + hotKws.map(([k, c]) => `<span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35 font-semibold">${k}(${c})</span>`).join('')
           : '<span class="text-slate-400">当前无集中新闻词，纯按全市场资金真实进攻排序。</span>';
       }
+
+      // Step 1.5: Automatically fetch real-time market public sentiment & popularity themes
+      await fetchAutoMarketSentimentBuzz(newsList);
+      renderTriBuzzSummaryUi(loadTriBuzzState());
 
       // Estimate SH index 5d return baseline (approx 0 if unavailable)
       const shPctNow = Number((document.getElementById('idxPctSh')?.textContent || '0').replace(/[^\d.\-+]/g, '')) || 0;
@@ -26145,8 +27207,14 @@
           const sFlow = Math.min(100, ratioPart + absPart + cirPart);
 
           // Dim 3 (20%): Sector Positioning & Leadership (#1/#2 in its own industry + industry breadth)
-          const rankBonus = sectorRank === 1 ? 38 : (sectorRank === 2 ? 28 : (sectorRank === 3 ? 18 : 10));
-          const excessPart = Math.max(0, Math.min(32, Math.round(14 + relPct * 3.5)));
+          // v17.6.2: Smooth decay for Sina fallback bucket ('全市场强势股') so rank #2->#3 never causes a cliff drop,
+          // and prevent 10cm limit-up stocks from losing excess score when mixed with 20cm stocks in the fallback bucket.
+          const isFallbackBucket = (theme.name === '全市场强势股');
+          const rankBonus = isFallbackBucket
+            ? Math.max(20, Math.round(38 - (sectorRank - 1) * 2.0))
+            : (sectorRank === 1 ? 38 : (sectorRank === 2 ? 28 : (sectorRank === 3 ? 18 : 10)));
+          let excessPart = Math.max(0, Math.min(32, Math.round(14 + relPct * 3.5)));
+          if (isFallbackBucket && st.isLimitUp) excessPart = Math.max(excessPart, 26);
           const breadthPart = Math.min(30, theme.atkCnt * 5 + theme.limitCnt * 6);
           const sRank = Math.min(100, rankBonus + excessPart + breadthPart);
 
@@ -26156,15 +27224,25 @@
           const oneWordPen = st.isOneWord ? -35 : 10;
           const sLiq = Math.max(10, Math.min(100, turnSweet + vrSweet + oneWordPen));
 
-          // Dim 5 (10%): News Catalyst + Global Risk/AI Confirmation (pure confirmation, never dominates)
+          // Dim 5 (10%): News Catalyst + Public Sentiment Buzz + Global Risk/AI Confirmation (pure confirmation, never overrides 4 hard gates)
+          const buzzChkEl = document.getElementById('triBuzzChk');
+          const buzzOn = buzzChkEl ? buzzChkEl.checked : true;
+          const buzzState = loadTriBuzzState();
+          const buzzMatchedThemes = (buzzOn && buzzState.stockMap.has(st.name)) ? Array.from(buzzState.stockMap.get(st.name)) : [];
+          const buzzDirectHit = buzzMatchedThemes.length > 0;
+          const buzzMultiHit = buzzMatchedThemes.length >= 2;
+          const sBuzz = buzzDirectHit ? Math.min(100, 70 + (buzzMatchedThemes.length - 1) * 15) : 0;
+
           const directNewsHit = (st.name.length >= 2 && allNewsBlob.includes(st.name)) || customKws.some((ck) => st.name.includes(ck));
-          const sNews = Math.min(100, Math.round(theme.sNews * 0.5 + (directNewsHit ? 45 : 0) + (theme.matchedKws.length >= 1 ? 15 : 0)));
+          const sNews = Math.min(100, Math.round(theme.sNews * 0.45 + (directNewsHit ? 40 : 0) + (buzzDirectHit ? 35 : 0) + (theme.matchedKws.length >= 1 ? 15 : 0)));
           const sMacro = theme.sMacro;
-          const sConfirm = Math.round(0.55 * sNews + 0.45 * sMacro);
+          const sConfirm = Math.round(0.60 * sNews + 0.40 * sMacro);
 
           // Weighted Final Score
           let score = Math.round(0.30 * sTrend + 0.30 * sFlow + 0.20 * sRank + 0.10 * sLiq + 0.10 * sConfirm);
           if (isFirstIgnition || isFirstLimitPioneer) score = Math.min(99, score + 4);
+          if (buzzOn && buzzMultiHit) score = Math.min(99, score + 5);
+          else if (buzzOn && buzzDirectHit) score = Math.min(99, score + 3);
           if (st.isOneWord) score = Math.max(20, score - 10);
 
           const rawCand = {
@@ -26188,7 +27266,11 @@
             sConfirm,
             rawScore: score,
             score,
-            directNewsHit,
+            directNewsHit: directNewsHit || buzzDirectHit,
+            buzzDirectHit,
+            buzzMultiHit,
+            buzzMatchedThemes,
+            sBuzz,
             themeName: theme.name,
             themeBk: theme.bk,
             themePct: theme.pct,
@@ -26202,6 +27284,7 @@
       });
 
       finalList.sort((a, b) => b.score - a.score);
+      updateDwellAndAutoTailLatch(finalList, mktGuard);
       triState.allLeaders = finalList;
       triState.lastTime = new Date().toLocaleTimeString('zh-CN', { hour12: false });
 
@@ -26562,6 +27645,66 @@
     if (e.key === 'Escape') closeTriTradePlanModal();
   });
 
+  // v17.7 Sentiment Buzz Panel Event Bindings
+  renderTriBuzzSummaryUi(loadTriBuzzState());
+  const btnBuzzAutoNow = document.getElementById('btnTriBuzzAutoNow');
+  if (btnBuzzAutoNow) {
+    btnBuzzAutoNow.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      btnBuzzAutoNow.disabled = true;
+      btnBuzzAutoNow.textContent = '⏳ 抓取中...';
+      try {
+        await fetchAutoMarketSentimentBuzz(triState.lastNews || []);
+        renderTriBuzzSummaryUi(loadTriBuzzState());
+        if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('已自动抓取全网舆情热度并重扫三模龙头');
+        await runTriModuleResonanceScan();
+      } finally {
+        btnBuzzAutoNow.disabled = false;
+        btnBuzzAutoNow.textContent = '🔄 立即自动抓舆情';
+      }
+    });
+  }
+  const btnBuzzSample = document.getElementById('btnTriBuzzSample');
+  const btnBuzzClear = document.getElementById('btnTriBuzzClear');
+  const btnBuzzApply = document.getElementById('btnTriBuzzApply');
+  const buzzChk = document.getElementById('triBuzzChk');
+  if (btnBuzzSample) {
+    btnBuzzSample.addEventListener('click', () => {
+      const inp = document.getElementById('triBuzzInput');
+      if (inp) inp.value = TRI_BUZZ_SAMPLE;
+      localStorage.setItem(TRI_BUZZ_KEY, TRI_BUZZ_SAMPLE);
+      renderTriBuzzSummaryUi(loadTriBuzzState());
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('已载入周一5大舆情热度，正在重扫三模龙头...');
+      runTriModuleResonanceScan();
+    });
+  }
+  if (btnBuzzClear) {
+    btnBuzzClear.addEventListener('click', () => {
+      const inp = document.getElementById('triBuzzInput');
+      if (inp) inp.value = '';
+      localStorage.removeItem(TRI_BUZZ_KEY);
+      renderTriBuzzSummaryUi(loadTriBuzzState());
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('已清空舆情热度维度');
+      runTriModuleResonanceScan();
+    });
+  }
+  if (btnBuzzApply) {
+    btnBuzzApply.addEventListener('click', () => {
+      const inp = document.getElementById('triBuzzInput');
+      const val = inp ? inp.value.trim() : '';
+      localStorage.setItem(TRI_BUZZ_KEY, val);
+      renderTriBuzzSummaryUi(loadTriBuzzState());
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('已解析舆情热度并重扫三模龙头');
+      runTriModuleResonanceScan();
+    });
+  }
+  if (buzzChk) {
+    buzzChk.addEventListener('change', () => {
+      runTriModuleResonanceScan();
+    });
+  }
+
   window.__openTriTradePlanStock = (stObj) => {
     if (stObj && stObj.code) openTriTradePlanModal(stObj);
   };
@@ -26656,10 +27799,41 @@
       return;
     }
 
+    if (e.target.closest('#btnTriLatchTailNow')) {
+      if (!triState.allLeaders || !triState.allLeaders.length) {
+        if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('请先点击「一键全市场抓首发真龙」扫描后再锁存');
+        return;
+      }
+      lockTriTailCandidates(triState.allLeaders, triState.lastGuard || getTriMarketGuardState(), '手动尾盘锁存');
+      return;
+    }
+
+    if (e.target.closest('#btnTriLatchClear')) {
+      triState.tailLatch = null;
+      saveTriTailLatch(null);
+      renderTriTailLatchPanel();
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('🔓 已解除尾盘锁存池');
+      return;
+    }
+
+    if (e.target.closest('#btnTriResetDwell')) {
+      const bjt = getTriBjtNow();
+      triState.dwell = { date: bjt.dateStr, scanSeq: 0, lastTime: '', items: {}, recentlyDropped: [] };
+      saveTriDwellState(triState.dwell);
+      (triState.allLeaders || []).forEach((s) => { s.dwellStreak = 0; s.dwellTotalHits = 0; s.dwellFirstTime = ''; });
+      renderTriTailLatchPanel();
+      renderLeadersTable();
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('↺ 已重置今日驻留计数');
+      return;
+    }
+
     const planBtn = e.target.closest('[data-tri-plan-code]');
     if (planBtn) {
       const code = planBtn.getAttribute('data-tri-plan-code');
-      const st = (triState.allLeaders || []).find((x) => x.code === code);
+      let st = (triState.allLeaders || []).find((x) => x.code === code);
+      if (!st && triState.tailLatch && Array.isArray(triState.tailLatch.items)) {
+        st = triState.tailLatch.items.find((x) => x.code === code);
+      }
       if (st) openTriTradePlanModal(st);
       return;
     }
@@ -26699,6 +27873,25 @@
   if (kwInp) {
     kwInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') runTriModuleResonanceScan(); });
   }
+
+  const steadyChk = document.getElementById('triSteadyOnlyChk');
+  if (steadyChk) {
+    steadyChk.addEventListener('change', () => {
+      triState.steadyOnly = !!steadyChk.checked;
+      renderLeadersTable();
+    });
+  }
+
+  // Hydrate persisted tail-latch panel on boot + 30s watcher for automatic 14:40 BJT tail snapshot
+  renderTriTailLatchPanel();
+  setInterval(() => {
+    const bjt = getTriBjtNow();
+    if (bjt.isWeekday && bjt.hmNum >= 1440 && bjt.hmNum <= 1452 && !triState.scanning) {
+      if (!triState.tailLatch || triState.tailLatch.date !== bjt.dateStr) {
+        runTriModuleResonanceScan();
+      }
+    }
+  }, 30000);
 
   const autoChk = document.getElementById('triAutoPollChk');
   if (autoChk) {
@@ -27313,6 +28506,9 @@
       const wr = closedAll.length ? ((totWins / closedAll.length) * 100).toFixed(1) + '%' : '—';
       sumEl.innerHTML = `累计闭环 <strong class="text-slate-900">${closedAll.length}</strong> 笔 · 总胜率 <strong class="text-indigo-700">${wr}</strong> · 总净盈亏 <strong class="${totNetAll >= 0 ? 'text-rose-600' : 'text-emerald-600'}">${totNetAll >= 0 ? '+' : ''}${fmtY(totNetAll)}</strong>`;
     }
+    if (window.__v18Quant && typeof window.__v18Quant.renderDriftTable === 'function') {
+      try { window.__v18Quant.renderDriftTable(closedAll); } catch (e) {}
+    }
 
     // Group by strategy
     const strats = ['策略L正T', '反T高抛', '三模龙头', '一进二打板', '网格波段', '其他手动'];
@@ -27496,12 +28692,25 @@
         alert('请至少填写股票代码和实盘买入价');
         return;
       }
+      let v18GateAudit = '';
+      if (window.__v18Quant && typeof window.__v18Quant.checkPreTradeGate === 'function') {
+        const gRes = window.__v18Quant.checkPreTradeGate({ code, name, strategy, buyPx, sellPx, qty });
+        if (gRes && gRes.blocked) {
+          const ovChk = document.getElementById('v18ForceOverrideChk');
+          if (!ovChk || !ovChk.checked) {
+            alert('🛡️ 事前风控硬闸门已拦截：\n' + gRes.redReasons.join('\n') + '\n\n如需强制下单记账，请先勾选下方「确认无视红灯强制放行（写入审计留痕）」。');
+            return;
+          }
+          v18GateAudit = ' [⚠️强行放行:' + gRes.redReasons.map((r) => r.slice(0, 14)).join(';') + ']';
+          ovChk.checked = false;
+        }
+      }
       const slipPct = triggerPx > 0 ? ((buyPx - triggerPx) / triggerPx) * 100 : null;
       const netPnl = sellPx > 0 ? calcNetPnl(buyPx, sellPx, qty) : null;
       sigLedger.unshift({
         id: 'sl_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         time: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
-        code, name, strategy, triggerPx, buyPx, sellPx, qty, slipPct, netPnl, note
+        code, name, strategy, triggerPx, buyPx, sellPx, qty, slipPct, netPnl, note: (note + v18GateAudit).trim()
       });
       saveLedger(sigLedger);
       renderSignalAttribution();
@@ -27766,6 +28975,16 @@
 
   async function fetchZtPoolForDate(ymd) {
     if (ztPoolCache.has(ymd)) return ztPoolCache.get(ymd);
+    // Check IndexedDB permanent archive first (breaks through Eastmoney's ~15-day server retention cap)
+    if (window.__v18Quant && typeof window.__v18Quant.getArchivedZtPool === 'function') {
+      try {
+        const archived = await window.__v18Quant.getArchivedZtPool(ymd);
+        if (Array.isArray(archived) && archived.length > 0) {
+          ztPoolCache.set(ymd, archived);
+          return archived;
+        }
+      } catch (e) {}
+    }
     let pool = null;
     try {
       const ctrl = new AbortController();
@@ -27798,31 +29017,75 @@
         cleaned.push({ code, name, lbc, fbtNum, fbtStr: fbtRaw.slice(0, 2) + ':' + fbtRaw.slice(2, 4), zbc, amtYi, fundYi, hs, hybk });
       });
       ztPoolCache.set(ymd, cleaned);
+      if (cleaned.length > 0 && window.__v18Quant && typeof window.__v18Quant.saveArchivedZtPool === 'function') {
+        try { window.__v18Quant.saveArchivedZtPool(ymd, cleaned); } catch (e) {}
+      }
       return cleaned;
     }
     return [];
   }
 
-  function calcHoldingReturn(bars, signalIdx, horizon, roundTripCostPct, useStop, stopPct) {
-    const entryPx = bars[signalIdx + 1].open;
-    const exitIdx = signalIdx + horizon;
+  function isSealedLimitDownBar(bars, idx, is20) {
+    if (idx <= 0 || !bars[idx] || !bars[idx - 1]) return false;
+    const prevC = bars[idx - 1].close;
+    const b = bars[idx];
+    if (!(prevC > 0)) return false;
+    const limDrop = is20 ? -19.2 : -9.4;
+    const closePct = ((b.close - prevC) / prevC) * 100;
+    const highPct = ((b.high - prevC) / prevC) * 100;
+    // Sealed limit-down (cannot exit during day): high & close both pinned near limit-down
+    return closePct <= limDrop && highPct <= (limDrop + 0.5);
+  }
+
+  function resolveExitWithLimitDownCarryover(bars, targetIdx, is20) {
+    let idx = Math.min(targetIdx, bars.length - 1);
+    let carryDays = 0;
+    while (idx < bars.length - 1 && carryDays < 5 && isSealedLimitDownBar(bars, idx, is20)) {
+      idx++;
+      carryDays++;
+    }
+    return { actualIdx: idx, exitPx: bars[idx].close, exitDate: bars[idx].date, carryDays };
+  }
+
+  function calcHoldingReturn(bars, signalIdx, horizon, roundTripCostPct, useStop, stopPct, is20) {
+    const entryBar = bars[signalIdx + 1];
+    const entryPx = entryBar.open;
+    const entryDate = entryBar.date;
+    const targetExitIdx = Math.min(signalIdx + horizon, bars.length - 1);
     if (!useStop || horizon < 2) {
-      const exitPx = bars[exitIdx].close;
-      return { entryPx, exitPx, netRet: ((exitPx - entryPx) / entryPx) * 100 - roundTripCostPct, stopped: false };
+      const ex = resolveExitWithLimitDownCarryover(bars, targetExitIdx, !!is20);
+      return {
+        entryPx, entryDate, exitPx: ex.exitPx, exitDate: ex.exitDate,
+        netRet: ((ex.exitPx - entryPx) / entryPx) * 100 - roundTripCostPct,
+        stopped: false, carryDays: ex.carryDays
+      };
     }
     const stopPx = entryPx * (1 - stopPct / 100);
-    for (let d = signalIdx + 2; d <= exitIdx; d++) {
+    for (let d = signalIdx + 2; d <= targetExitIdx; d++) {
       const bd = bars[d];
       if (!bd) break;
+      if (isSealedLimitDownBar(bars, d, !!is20)) continue; // Cannot sell on sealed limit-down; forced to hold!
       if (bd.open <= stopPx) {
-        return { entryPx, exitPx: bd.open, netRet: ((bd.open - entryPx) / entryPx) * 100 - roundTripCostPct, stopped: true };
+        return {
+          entryPx, entryDate, exitPx: bd.open, exitDate: bd.date,
+          netRet: ((bd.open - entryPx) / entryPx) * 100 - roundTripCostPct,
+          stopped: true, carryDays: 0
+        };
       }
       if (bd.low <= stopPx) {
-        return { entryPx, exitPx: stopPx, netRet: ((stopPx - entryPx) / entryPx) * 100 - roundTripCostPct, stopped: true };
+        return {
+          entryPx, entryDate, exitPx: stopPx, exitDate: bd.date,
+          netRet: ((stopPx - entryPx) / entryPx) * 100 - roundTripCostPct,
+          stopped: true, carryDays: 0
+        };
       }
     }
-    const exitPx = bars[exitIdx].close;
-    return { entryPx, exitPx, netRet: ((exitPx - entryPx) / entryPx) * 100 - roundTripCostPct, stopped: false };
+    const ex = resolveExitWithLimitDownCarryover(bars, targetExitIdx, !!is20);
+    return {
+      entryPx, entryDate, exitPx: ex.exitPx, exitDate: ex.exitDate,
+      netRet: ((ex.exitPx - entryPx) / entryPx) * 100 - roundTripCostPct,
+      stopped: false, carryDays: ex.carryDays
+    };
   }
 
   function summarizePortfolio(trades, dailyBuckets, horizon) {
@@ -27879,6 +29142,9 @@
 
   function renderSharedSummary(cfg) {
     const { sA, saA, sB, saB, sC, saC, randWr, topK, validPoolLabel, optLabel, horizon, roundTripCostPct, themeTrades, rightMode, rightRows } = cfg;
+    if (window.__v18Quant && typeof window.__v18Quant.onTriBacktestDone === 'function') {
+      try { window.__v18Quant.onTriBacktestDone(cfg); } catch (e) {}
+    }
     const kpiGrid = document.getElementById('triBtKpiGrid');
     const tierBody = document.getElementById('triBtTierBody');
     const themeBody = document.getElementById('triBtThemeBody');
@@ -28181,11 +29447,11 @@
         const nextOpenPct = ((nextB.open - b.close) / b.close) * 100;
         if (nextOpenPct >= limOpen) return; // T+1 one-word limit-up cannot buy!
 
-        const r = calcHoldingReturn(bars, idx, horizon, roundTripCostPct, applyStop, stopPct);
+        const r = calcHoldingReturn(bars, idx, horizon, roundTripCostPct, applyStop, stopPct, is20);
         const rec = {
-          date: dt, code: p.code, name: p.name, theme: p.theme,
+          date: dt, entryDate: r.entryDate, exitDate: r.exitDate, code: p.code, name: p.name, theme: p.theme,
           lbc: p.lbc, fbtStr: p.fbtStr, hs: p.hs, score: p[scoreKey],
-          entryPx: r.entryPx, netRet: r.netRet, stopped: r.stopped
+          entryPx: r.entryPx, netRet: r.netRet, stopped: r.stopped, carryDays: r.carryDays || 0
         };
         outTrades.push(rec);
         dayRes.push(rec);
@@ -28210,7 +29476,7 @@
         const b = bars[idx], nextB = bars[idx + 1];
         const is20 = p.code.startsWith('30') || p.code.startsWith('688');
         if (((nextB.open - b.close) / b.close) * 100 >= (is20 ? 19.3 : 9.4)) return;
-        const r = calcHoldingReturn(bars, idx, horizon, roundTripCostPct, false, stopPct);
+        const r = calcHoldingReturn(bars, idx, horizon, roundTripCostPct, false, stopPct, is20);
         randTotal++;
         if (r.netRet > 0) randWins++;
       });
@@ -28230,13 +29496,32 @@
       validPoolLabel: `全市场${dayPools.size}日真实涨停池 · 零固定池`,
       themeTrades: tradesC_SA,
       rightMode: 'trades',
-      rightRows: tradesC_SA
+      rightRows: tradesC_SA,
+      route: 'routeB',
+      idxMap,
+      rawTradesC: tradesC_SA,
+      rawTradesCS: tradesC_S
     });
 
-    if (statusEl) {
-      statusEl.firstElementChild.textContent = `✓ [路线B] 全市场真实首板池回测完成：${dayPools.size}个交易日 · 核验${klineMap.size}只真实龙头 · 每日Top ${topK} · T+${horizon} · 扣${roundTripCostPct.toFixed(2)}% · C组【${optLabel}】`;
+    // Silently archive the latest `horizon` days' ZT pools into IndexedDB too so future 30/60d runs have unbroken history
+    const tailDates = allDates.slice(Math.max(0, allDates.length - horizon));
+    tailDates.forEach((tdt) => {
+      const tymd = tdt.replace(/-/g, '');
+      fetchZtPoolForDate(tymd).catch(() => {});
+    });
+
+    let archivedCnt = dayPools.size;
+    if (window.__v18Quant && typeof window.__v18Quant.countArchivedZtPools === 'function') {
+      try { archivedCnt = Math.max(archivedCnt, await window.__v18Quant.countArchivedZtPools()); } catch (e) {}
     }
-    if (poolTag) poolTag.textContent = `路线B: 全市场${dayPools.size}日 · 零固定池`;
+
+    if (statusEl) {
+      const capHint = dayPools.size < daysB
+        ? ` ｜ ⚠️ 东财涨停池服务端仅保留近15日(扣T+${horizon}后实得${dayPools.size}日，已自动归档至IndexedDB共${archivedCnt}日，逐日累积可突破30/60日) <button type="button" id="btnTriQuickRouteA" class="ml-1.5 px-2 py-0.5 rounded bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/45 font-bold cursor-pointer">⚡ 立即切路线A测120日长周期</button>`
+        : ` ｜ 📦 IndexedDB已归档${archivedCnt}日涨停池`;
+      statusEl.firstElementChild.innerHTML = `✓ [路线B] 全市场真实首板池回测完成：<strong>${dayPools.size}个交易日</strong> · 核验${klineMap.size}只真实龙头 · 每日Top ${topK} · T+${horizon} · 扣${roundTripCostPct.toFixed(2)}% · C组【${optLabel}】${capHint}`;
+    }
+    if (poolTag) poolTag.textContent = `路线B: 全市场${dayPools.size}日(本地库${archivedCnt}日)`;
   }
 
   // ==================== ROUTE A: Live Scanned Full-Market Dynamic Pool + v17.3 4 Hard Gates ====================
@@ -28270,6 +29555,22 @@
     }
 
     const dynPool = Array.from(poolMap.values()).slice(0, 30);
+    if (dynPool.length > 0 && typeof window.__triResolveIndustriesBatch === 'function') {
+      if (statusEl) statusEl.firstElementChild.textContent = `⏳ [路线A] 正在匹配动态池 ${dynPool.length} 只标的真实细分行业归因...`;
+      await window.__triResolveIndustriesBatch(dynPool).catch(() => {});
+      const resolvedMap = new Map(dynPool.map((x) => [x.code, x.theme]));
+      (live.leaders || []).forEach((s) => {
+        if (s && resolvedMap.has(s.code)) {
+          s.themeName = resolvedMap.get(s.code);
+          s.indName = resolvedMap.get(s.code);
+        }
+      });
+      (live.rawPool || []).forEach((s) => {
+        if (s && resolvedMap.has(s.code)) {
+          s.indName = resolvedMap.get(s.code);
+        }
+      });
+    }
     if (dynPool.length < 3) {
       if (statusEl) statusEl.firstElementChild.textContent = '⚠️ [路线A] 今日全市场动态池标的不足（可能处于非交易时段或网络限流），请先点「⚡ 一键全市场抓首发真龙」或切换至「🏆 路线B：历史全市场每日首板池」。';
       return;
@@ -28385,13 +29686,15 @@
         }
         const adjC = Math.round(rawScore * multC);
 
-        const baseRes = calcHoldingReturn(r.bars, r.i, horizon, roundTripCostPct, false, stopPct);
-        const optRes = calcHoldingReturn(r.bars, r.i, horizon, roundTripCostPct, useStop, stopPct);
+        const is20A = String(r.code || '').startsWith('30') || String(r.code || '').startsWith('688');
+        const baseRes = calcHoldingReturn(r.bars, r.i, horizon, roundTripCostPct, false, stopPct, is20A);
+        const optRes = calcHoldingReturn(r.bars, r.i, horizon, roundTripCostPct, useStop, stopPct, is20A);
 
         scored.push({
           date: dt, code: r.code, name: r.meta.name, theme: r.meta.theme,
           isHighChase, rawScore, adjB, sThB, aThB, adjC, sThC, aThC,
-          baseRet: baseRes.netRet, optRet: optRes.netRet, optStopped: optRes.stopped
+          baseRet: baseRes.netRet, optRet: optRes.netRet, optStopped: optRes.stopped,
+          entryDate: optRes.entryDate, exitDate: optRes.exitDate, carryDays: optRes.carryDays || 0
         });
       }
 
@@ -28403,8 +29706,8 @@
           .slice(0, topK);
         if (qualified.length) {
           const dayPicks = qualified.map((x) => ({
-            date: dt, code: x.code, name: x.name, theme: x.theme,
-            netRet: x[retKey], stopped: stopKey ? x[stopKey] : false
+            date: dt, entryDate: x.entryDate, exitDate: x.exitDate, code: x.code, name: x.name, theme: x.theme,
+            netRet: x[retKey], stopped: stopKey ? x[stopKey] : false, carryDays: x.carryDays || 0
           }));
           dayPicks.forEach((p) => tradeArr.push(p));
           dailyMap.set(dt, dayPicks);
@@ -28433,7 +29736,11 @@
       validPoolLabel: `今日动态池 ${klineMap.size}只 · 零固定池`,
       themeTrades: tradesC_SA,
       rightMode: 'summary',
-      rightRows: tradesC_SA
+      rightRows: tradesC_SA,
+      route: 'routeA',
+      idxMap,
+      rawTradesC: tradesC_SA,
+      rawTradesCS: tradesC_S
     });
 
     if (statusEl) {
@@ -28507,6 +29814,11 @@
       runTriLeaderBacktest();
       return;
     }
+    if (e.target.closest('#btnTriQuickRouteA')) {
+      switchRouteUi('routeA');
+      runTriLeaderBacktest();
+      return;
+    }
     if (e.target.closest('#btnTriBtClose')) {
       const d = document.getElementById('triBtDrawer');
       if (d) d.classList.add('hidden');
@@ -28523,6 +29835,31 @@
 // ============================================================================
 (function initV175DailyBriefHub() {
   const ARCHIVE_KEY = 'a_share_v175_daily_brief_archive_v1';
+  const CALIB_KEY = 'a_share_v177_forecast_calib_v1';
+
+  function loadForecastCalib() {
+    const def = {
+      ampScale: { Sh: 1.0, Kcb: 1.0, Cyb: 1.0 },
+      driftBias: { Sh: 0.0, Kcb: 0.0, Cyb: 0.0 },
+      lastCalibDate: '',
+      history: []
+    };
+    try {
+      const raw = localStorage.getItem(CALIB_KEY);
+      if (!raw) return def;
+      const obj = JSON.parse(raw);
+      return {
+        ampScale: { ...def.ampScale, ...(obj.ampScale || {}) },
+        driftBias: { ...def.driftBias, ...(obj.driftBias || {}) },
+        lastCalibDate: obj.lastCalibDate || '',
+        history: Array.isArray(obj.history) ? obj.history.slice(0, 20) : []
+      };
+    } catch (e) { return def; }
+  }
+
+  function saveForecastCalib(c) {
+    try { localStorage.setItem(CALIB_KEY, JSON.stringify(c)); } catch (e) {}
+  }
   const SL_LEDGER_KEY = 'a_share_v17_signal_ledger_v1';
 
   let activeTab = 'pre'; // 'pre' | 'post' | 'history'
@@ -28613,9 +29950,9 @@
 
   function readMacroContext() {
     const indices = [
-      { key: 'Sh',  name: '上证指数', val: readDomText('idxValSh', '—'),  pct: readDomNum('idxPctSh', 0),  cap: readDomNum('idxDirBCapSh', 50),  sig: readDomText('idxDirBSigSh', '观望'), brk: readDomText('idxPtBrkValSh', '—'), sell: readDomText('idxSellZoneSh', '—'), buy: readDomText('idxBuyZoneSh', '—') },
-      { key: 'Kcb', name: '科创50',   val: readDomText('idxValKcb', '—'), pct: readDomNum('idxPctKcb', 0), cap: readDomNum('idxDirBCapKcb', 50), sig: readDomText('idxDirBSigKcb', '观望'), brk: readDomText('idxPtBrkValKcb', '—'), sell: readDomText('idxSellZoneKcb', '—'), buy: readDomText('idxBuyZoneKcb', '—') },
-      { key: 'Cyb', name: '创业板指', val: readDomText('idxValCyb', '—'), pct: readDomNum('idxPctCyb', 0), cap: readDomNum('idxDirBCapCyb', 50), sig: readDomText('idxDirBSigCyb', '观望'), brk: readDomText('idxPtBrkValCyb', '—'), sell: readDomText('idxSellZoneCyb', '—'), buy: readDomText('idxBuyZoneCyb', '—') }
+      { key: 'Sh',  name: '上证指数', val: readDomText('idxValSh', '—'),  valNum: readDomNum('idxValSh', 3555.49),  pct: readDomNum('idxPctSh', 0),  cap: readDomNum('idxDirBCapSh', 50),  sig: readDomText('idxDirBSigSh', '观望'), brk: readDomText('idxPtBrkValSh', '—'), brkNum: readDomNum('idxPtBrkValSh', 0), sell: readDomText('idxSellZoneSh', '—'), sellNum: readDomNum('idxSellZoneSh', 0), buy: readDomText('idxBuyZoneSh', '—'), ma5Num: readDomNum('idxMa5ValSh', 0), ma20Num: readDomNum('idxPtTrdValSh', 0), cliNum: readDomNum('idxCliSh', 50) },
+      { key: 'Kcb', name: '科创50',   val: readDomText('idxValKcb', '—'), valNum: readDomNum('idxValKcb', 1261.26), pct: readDomNum('idxPctKcb', 0), cap: readDomNum('idxDirBCapKcb', 50), sig: readDomText('idxDirBSigKcb', '观望'), brk: readDomText('idxPtBrkValKcb', '—'), brkNum: readDomNum('idxPtBrkValKcb', 0), sell: readDomText('idxSellZoneKcb', '—'), sellNum: readDomNum('idxSellZoneKcb', 0), buy: readDomText('idxBuyZoneKcb', '—'), ma5Num: readDomNum('idxMa5ValKcb', 0), ma20Num: readDomNum('idxPtTrdValKcb', 0), cliNum: readDomNum('idxCliKcb', 50) },
+      { key: 'Cyb', name: '创业板指', val: readDomText('idxValCyb', '—'), valNum: readDomNum('idxValCyb', 2347.96), pct: readDomNum('idxPctCyb', 0), cap: readDomNum('idxDirBCapCyb', 50), sig: readDomText('idxDirBSigCyb', '观望'), brk: readDomText('idxPtBrkValCyb', '—'), brkNum: readDomNum('idxPtBrkValCyb', 0), sell: readDomText('idxSellZoneCyb', '—'), sellNum: readDomNum('idxSellZoneCyb', 0), buy: readDomText('idxBuyZoneCyb', '—'), ma5Num: readDomNum('idxMa5ValCyb', 0), ma20Num: readDomNum('idxPtTrdValCyb', 0), cliNum: readDomNum('idxCliCyb', 50) }
     ];
     const finalCap = readDomText('v17FinalCapMain', Math.round((indices[0].cap + indices[1].cap + indices[2].cap) / 3) + '%');
     const actualPos = readDomText('v17CmdActualPos', '—');
@@ -28720,6 +30057,142 @@
   // ==================== BUILD PRE-MARKET FORECAST (<09:15 · v17.6 4-Source Fusion) ====================
   let lastPreLeadersMap = new Map();
 
+  // v17.7.1: Fetch real-time / latest closing 3 core indices (Tencent JSONP primary + Eastmoney JSONP fallback)
+  async function fetchLive3Indices() {
+    const out = {};
+    // 1) Tencent qt.gtimg.cn JSONP (fast, no CORS, reliable in local Chrome/Edge)
+    try {
+      await new Promise((resolve) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://qt.gtimg.cn/q=sh000001,sh000688,sz399006&_t=' + Date.now();
+        const timer = setTimeout(() => { try { sc.remove(); } catch (e) {} resolve(); }, 4000);
+        sc.onload = () => {
+          clearTimeout(timer);
+          [
+            { key: 'Sh',  v: 'v_sh000001' },
+            { key: 'Kcb', v: 'v_sh000688' },
+            { key: 'Cyb', v: 'v_sz399006' }
+          ].forEach((m) => {
+            const raw = window[m.v];
+            if (typeof raw === 'string' && raw.includes('~')) {
+              const p = raw.split('~');
+              const px = parseFloat(p[3]);
+              const prev = parseFloat(p[4]);
+              const openPx = parseFloat(p[5]);
+              const hi33 = parseFloat(p[33]);
+              const lo34 = parseFloat(p[34]);
+              const hi41 = parseFloat(p[41]);
+              const lo42 = parseFloat(p[42]);
+              const hi = (Number.isFinite(hi33) && hi33 > 100) ? hi33 : ((Number.isFinite(hi41) && hi41 > 100) ? hi41 : NaN);
+              const lo = (Number.isFinite(lo34) && lo34 > 100) ? lo34 : ((Number.isFinite(lo42) && lo42 > 100) ? lo42 : NaN);
+              let pct = parseFloat(p[32]);
+              if (!Number.isFinite(pct) && Number.isFinite(px) && Number.isFinite(prev) && prev > 0) {
+                pct = ((px - prev) / prev) * 100;
+              }
+              const amtWan = parseFloat(p[37]);
+              if (Number.isFinite(px) && px > 100) {
+                const candsHi = [px, openPx, hi].filter((v) => Number.isFinite(v) && v > 100);
+                const candsLo = [px, openPx, lo].filter((v) => Number.isFinite(v) && v > 100);
+                out[m.key] = {
+                  valNum: px,
+                  val: px.toFixed(2),
+                  pct: Number.isFinite(pct) ? Number(pct.toFixed(2)) : 0,
+                  open: (Number.isFinite(openPx) && openPx > 100) ? openPx : px,
+                  prevClose: (Number.isFinite(prev) && prev > 100) ? prev : px,
+                  dayHigh: Math.max(...candsHi),
+                  dayLow: Math.min(...candsLo),
+                  amtYi: (Number.isFinite(amtWan) && amtWan > 0) ? amtWan / 10000 : 0
+                };
+              }
+            }
+          });
+          try { sc.remove(); } catch (e) {}
+          resolve();
+        };
+        sc.onerror = () => { clearTimeout(timer); try { sc.remove(); } catch (e) {} resolve(); };
+        document.head.appendChild(sc);
+      });
+    } catch (e) {}
+
+    // 2) Eastmoney JSONP fallback if any of the 3 indices is missing OR lacks intraday high/low range
+    const needEm = ['Sh', 'Kcb', 'Cyb'].some((k) => !out[k] || !(out[k].dayHigh > out[k].dayLow));
+    if (needEm) {
+      try {
+        const payload = await new Promise((resolve) => {
+          const cb = '__dbIdxEmCb_' + Date.now();
+          const sc = document.createElement('script');
+          const timer = setTimeout(() => { delete window[cb]; try { sc.remove(); } catch (e) {} resolve(null); }, 4500);
+          window[cb] = (d) => { clearTimeout(timer); delete window[cb]; try { sc.remove(); } catch (e) {} resolve(d); };
+          sc.onerror = () => { clearTimeout(timer); delete window[cb]; try { sc.remove(); } catch (e) {} resolve(null); };
+          sc.src = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&fields=f12,f2,f3,f6,f15,f16,f17,f18&secids=1.000001,1.000688,0.399006&ut=fa5fd1943c7b386f172d6893dbfba10b&cb=${cb}`;
+          document.head.appendChild(sc);
+        });
+        const diff = payload && payload.data && Array.isArray(payload.data.diff) ? payload.data.diff : [];
+        diff.forEach((r) => {
+          const code = String(r.f12 || '');
+          const k = code === '000001' ? 'Sh' : (code === '000688' ? 'Kcb' : (code === '399006' ? 'Cyb' : ''));
+          const px = Number(r.f2);
+          const pct = Number(r.f3);
+          const hi = Number(r.f15);
+          const lo = Number(r.f16);
+          if (k && Number.isFinite(px) && px > 100) {
+            const dayHigh = (Number.isFinite(hi) && hi > 100) ? hi : px;
+            const dayLow = (Number.isFinite(lo) && lo > 100) ? lo : px;
+            if (!out[k]) {
+              const openE = Number(r.f17);
+              const prevE = Number(r.f18);
+              const amtE = Number(r.f6);
+              out[k] = {
+                valNum: px,
+                val: px.toFixed(2),
+                pct: Number.isFinite(pct) ? Number(pct.toFixed(2)) : 0,
+                open: (Number.isFinite(openE) && openE > 100) ? openE : px,
+                prevClose: (Number.isFinite(prevE) && prevE > 100) ? prevE : px,
+                dayHigh: Math.max(dayHigh, px),
+                dayLow: Math.min(dayLow, px),
+                amtYi: (Number.isFinite(amtE) && amtE > 0) ? amtE / 1e8 : 0
+              };
+            } else if (!(out[k].dayHigh > out[k].dayLow) && dayHigh > dayLow) {
+              out[k].dayHigh = Math.max(dayHigh, out[k].valNum);
+              out[k].dayLow = Math.min(dayLow, out[k].valNum);
+            }
+          }
+        });
+      } catch (e) {}
+    }
+
+    // Sync live values back to homepage index DOM cards + left-dock alert cards + macroState
+    Object.keys(out).forEach((k) => {
+      const rec = out[k];
+      const vEl = document.getElementById('idxVal' + k);
+      const pEl = document.getElementById('idxPct' + k);
+      const bPxEl = document.getElementById('idxDirBPx' + k);
+      if (vEl) vEl.textContent = rec.val;
+      if (pEl) {
+        pEl.textContent = `${rec.pct >= 0 ? '+' : ''}${rec.pct.toFixed(2)}%`;
+        pEl.className = `text-[11px] font-semibold ${rec.pct >= 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      }
+      if (bPxEl) {
+        const pctCls = rec.pct >= 0 ? 'text-rose-400' : 'text-emerald-400';
+        bPxEl.innerHTML = `${rec.val} <span class="${pctCls}">${rec.pct >= 0 ? '+' : ''}${rec.pct.toFixed(2)}%</span>`;
+      }
+    });
+    if (window.__v166Bridge && typeof window.__v166Bridge.syncLive3Indices === 'function') {
+      try { window.__v166Bridge.syncLive3Indices(out); } catch (e) {}
+    }
+    return out;
+  }
+
+  function applyLiveIndicesToCtx(ctx, liveMap) {
+    if (!ctx || !Array.isArray(ctx.indices) || !liveMap) return ctx;
+    ctx.indices = ctx.indices.map((ix) => {
+      const lv = liveMap[ix.key];
+      if (!lv) return ix;
+      return { ...ix, val: lv.val, valNum: lv.valNum, pct: lv.pct, dayHigh: lv.dayHigh, dayLow: lv.dayLow };
+    });
+    return ctx;
+  }
+
   function readCapitalContext() {
     const turnEl = document.getElementById('v3TurnTrillionInput');
     const turnTrillion = turnEl ? (parseFloat(turnEl.value) || 0) : 0;
@@ -28809,6 +30282,106 @@
     return null;
   }
 
+  function computeIndexRangeForecasts(indices, prevRev, capCtx, grSnap, grEv) {
+    const mkts = (grSnap && grSnap.state && grSnap.state.markets) ? grSnap.state.markets : {};
+    const vix = (grSnap && grSnap.state && Number(grSnap.state.vix)) ? Number(grSnap.state.vix) : 20;
+    const ndxPct = Number(mkts.ndx && mkts.ndx.pct) || 0;
+    const spxPct = Number(mkts.spx && mkts.spx.pct) || 0;
+    const hsiPct = Number(mkts.hsi && mkts.hsi.pct) || 0;
+    const prevLu = prevRev ? (Number(prevRev.luCnt) || 0) : 45;
+    const turnT = Number(capCtx && capCtx.turnTrillion) || 1.6;
+
+    return (indices || []).map((ix) => {
+      const base = Number.isFinite(ix.valNum) && ix.valNum > 0 ? ix.valNum : (ix.key === 'Sh' ? 3555 : (ix.key === 'Kcb' ? 1261 : 2348));
+      const isSh = ix.key === 'Sh';
+      const isKcb = ix.key === 'Kcb';
+      const baseAmp = isSh ? 0.0068 : (isKcb ? 0.0155 : 0.0145);
+
+      // 1. Technical trend drift (MA5 / MA20 / CLI)
+      let techDrift = 0;
+      let techTag = '均线震荡';
+      if (ix.ma5Num > 0 && ix.ma20Num > 0) {
+        if (base >= ix.ma5Num && base >= ix.ma20Num) { techDrift = isSh ? 0.0022 : 0.0040; techTag = '多头站稳MA5/20'; }
+        else if (base < ix.ma5Num && base >= ix.ma20Num) { techDrift = isSh ? -0.0012 : -0.0025; techTag = '回踩MA20支撑'; }
+        else { techDrift = isSh ? -0.0030 : -0.0055; techTag = '均线空头承压'; }
+      } else if (ix.pct >= 0.8) {
+        techDrift = isSh ? 0.0015 : 0.0030; techTag = '惯性偏强';
+      } else if (ix.pct <= -0.8) {
+        techDrift = isSh ? -0.0018 : -0.0035; techTag = '惯性承压';
+      }
+      if (ix.cliNum >= 78) techDrift -= isSh ? 0.0015 : 0.0030; // high CLI pullback gravity
+
+      // 2. Previous-day review emotion drift
+      let prevDrift = 0;
+      let prevTag = '情绪中性';
+      if (prevLu >= 75) { prevDrift = -0.0010; prevTag = `昨${prevLu}板高潮防分歧`; }
+      else if (prevLu >= 45) { prevDrift = isSh ? 0.0015 : 0.0028; prevTag = `昨${prevLu}板良性发酵`; }
+      else if (prevLu > 0 && prevLu < 30) { prevDrift = isSh ? -0.0018 : -0.0035; prevTag = `昨${prevLu}板冰点偏弱`; }
+
+      // 3. Volume & Capital multiplier
+      let volMult = 1.0;
+      let volDrift = 0;
+      let volTag = `${turnT.toFixed(2)}万亿平稳`;
+      if (turnT >= 3.0) { volMult = 1.28; volDrift = -0.0010; volTag = `${turnT.toFixed(2)}万亿天量宽震`; }
+      else if (turnT >= 1.5) { volMult = 1.08; volDrift = isSh ? 0.0012 : 0.0025; volTag = `${turnT.toFixed(2)}万亿良性放量`; }
+      else if (turnT > 0 && turnT < 1.2) { volMult = 0.85; volDrift = isSh ? -0.0015 : -0.0030; volTag = `${turnT.toFixed(2)}万亿缩量承压`; }
+
+      // 4. External / GlobalRisk environment drift
+      const extIndexPct = isSh ? (0.45 * spxPct + 0.55 * hsiPct) : (0.55 * ndxPct + 0.45 * hsiPct);
+      let extDrift = Math.max(-0.008, Math.min(0.008, (extIndexPct / 100) * (isSh ? 0.25 : 0.40)));
+      if (grEv.composite >= 68) extDrift -= isSh ? 0.0018 : 0.0038;
+      else if (grEv.composite <= 45) extDrift += isSh ? 0.0012 : 0.0025;
+      if (!isSh && grEv.aiScore >= 75) extDrift += 0.0020;
+      if (vix >= 26) volMult *= 1.15;
+      const extTag = grEv.composite >= 66 ? `外围偏紧(${grEv.composite})` : (extIndexPct >= 0.5 ? '外围偏暖' : (extIndexPct <= -0.8 ? '外围偏弱' : '外围中性'));
+
+      const calib = loadForecastCalib();
+      const cAmp = Math.max(0.75, Math.min(1.45, Number(calib.ampScale[ix.key]) || 1.0));
+      const cBias = Math.max(-0.005, Math.min(0.005, Number(calib.driftBias[ix.key]) || 0.0));
+      const totalDrift = Math.max(-0.016, Math.min(0.016, techDrift + prevDrift + volDrift + extDrift + cBias));
+      const halfSpan = baseAmp * volMult * cAmp;
+      const center = base * (1 + totalDrift);
+      let lowPt = center * (1 - halfSpan);
+      let highPt = center * (1 + halfSpan);
+
+      // Gentle anchor pull toward real MA5/MA20/sell/brk levels if within reasonable band
+      if (ix.brkNum > 0 && ix.brkNum < base && ix.brkNum >= base * 0.965) {
+        lowPt = lowPt * 0.65 + ix.brkNum * 0.35;
+      }
+      if (ix.sellNum > 0 && ix.sellNum > base && ix.sellNum <= base * 1.04) {
+        highPt = highPt * 0.70 + ix.sellNum * 0.30;
+      }
+
+      const roundPt = (v) => (base >= 1000 ? Math.round(v) : Number(v.toFixed(1)));
+      const lowR = roundPt(Math.min(lowPt, base * 0.996));
+      const highR = roundPt(Math.max(highPt, base * 1.004));
+      const pivotR = roundPt(center);
+      const lowPct = ((lowR / base - 1) * 100).toFixed(2);
+      const highPct = ((highR / base - 1) * 100).toFixed(2);
+
+      let regime = '🟡 区间震荡';
+      let regimeCls = 'bg-amber-500/20 text-amber-200 border-amber-400/40';
+      if (totalDrift >= 0.0025) { regime = '🟢 偏强震荡上行'; regimeCls = 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'; }
+      else if (totalDrift <= -0.0025) { regime = '🔴 承压探底防守'; regimeCls = 'bg-rose-500/20 text-rose-200 border-rose-400/40'; }
+      else if (volMult >= 1.15) { regime = '⚡ 宽幅震荡博弈'; regimeCls = 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'; }
+
+      return {
+        key: ix.key,
+        name: ix.name,
+        base: roundPt(base),
+        low: lowR,
+        high: highR,
+        pivot: pivotR,
+        lowPct,
+        highPct,
+        regime,
+        regimeCls,
+        factors: [techTag, prevTag, volTag, extTag],
+        actionHint: `站稳 ${pivotR} 偏多看 ${highR}；跌破 ${lowR} 果断防守`
+      };
+    });
+  }
+
   function matchHybkToChainId(hybk) {
     const h = String(hybk || '');
     if (/半导体|芯片|集成电路/.test(h)) return 'semi';
@@ -28847,7 +30420,8 @@
     if (updEl) updEl.textContent = '⏳ 正在联动昨日复盘 + 资金面 + 新闻催化雷达 + 全球风险AI...';
 
     try {
-      const ctx = readMacroContext();
+      const liveIdxMap = await fetchLive3Indices();
+      const ctx = applyLiveIndicesToCtx(readMacroContext(), liveIdxMap);
       const capCtx = readCapitalContext();
 
       // 1. Parallel gather: Previous-day review + NewsCatalyst live hot sectors + GlobalRisk 4D snapshot
@@ -29128,6 +30702,7 @@
         capCtx,
         grSummary: { composite: grEv.composite, levelLabel: grEv.levelLabel, aiScore: grEv.aiScore, warScore: grEv.warScore, geoScore: grEv.geoScore, cScore: grEv.cScore, totalCapex: grEv.totalCapex, benHint: grEv.benHint },
         indices: ctx.indices,
+        indexRangeForecasts: computeIndexRangeForecasts(ctx.indices, prevRev, capCtx, grSnap, grEv),
         sectorRecommendations,
         newsTop: fallbackNews.slice(0, 6).map((n) => ({ time: n.time || '--:--', text: n.text || n.title || '' })),
         actions
@@ -29185,6 +30760,43 @@
           <div class="text-[10px] text-slate-400 mt-1 truncate">顺风主线：${(d.sectorRecommendations || []).slice(0, 2).map((s) => s.name).join(' / ') || '早盘看资金'}</div>
         </div>
       `;
+    }
+
+    // Render 3-Index Intraday Point-Range Forecast Cards
+    const rngGridEl = document.getElementById('dbPreIndexRangeGrid');
+    const rngMetaEl = document.getElementById('dbPreRangeMeta');
+    if (rngGridEl) {
+      const rngs = d.indexRangeForecasts || [];
+      if (!rngs.length) {
+        rngGridEl.innerHTML = '<div class="col-span-full py-3 text-center text-slate-400">点击右上角「⚡ 立即更新战报」生成今日三大指数点位区间预测</div>';
+      } else {
+        if (rngMetaEl) rngMetaEl.textContent = `上证 ${rngs[0].low}–${rngs[0].high} · 科创 ${rngs[1] ? `${rngs[1].low}–${rngs[1].high}` : '—'} · 创业 ${rngs[2] ? `${rngs[2].low}–${rngs[2].high}` : '—'}`;
+        rngGridEl.innerHTML = rngs.map((r) => `
+          <div class="rounded-xl bg-slate-950/85 border border-slate-800 p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5">
+                <strong class="text-white text-xs">${r.name}</strong>
+                <span class="text-[10px] text-slate-400">昨收 ${r.base}</span>
+              </div>
+              <span class="px-1.5 py-0.2 rounded-full border text-[9.5px] font-bold ${r.regimeCls}">${r.regime}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 pt-0.5">
+              <div class="text-base sm:text-lg font-extrabold text-amber-300 tracking-tight">${r.low} <span class="text-slate-500 font-normal">–</span> ${r.high}</div>
+              <div class="text-[10px] text-slate-400">分水岭 <strong class="text-cyan-300">${r.pivot}</strong></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400">
+              <span>下沿 <strong class="text-emerald-400">${r.lowPct}%</strong></span>
+              <span>上沿 <strong class="text-rose-400">+${r.highPct}%</strong></span>
+            </div>
+            <div class="text-[10px] text-slate-300 bg-slate-900/90 border border-slate-800 rounded-md px-2 py-1 leading-snug">
+              🎯 ${r.actionHint}
+            </div>
+            <div class="flex flex-wrap gap-1 text-[9.5px] text-slate-400">
+              ${(r.factors || []).map((f) => `<span class="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-800">${f}</span>`).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
     }
 
     // Render Recommended Watch Sectors & Strong Leaders Cards
@@ -29272,6 +30884,134 @@
     }
   }
 
+  // ==================== v17.7.2 FULL-DAY RANGE ACCURACY REVIEW & AUTO-CALIBRATION ====================
+  function evaluatePreVsPostAccuracy(dateStr, preData, actualIndices, actualTopThemes) {
+    if (!preData || !Array.isArray(preData.indexRangeForecasts) || !preData.indexRangeForecasts.length) {
+      return null;
+    }
+    const calib = loadForecastCalib();
+    const alreadyCalibratedToday = (calib.lastCalibDate === dateStr);
+    const rows = [];
+    let rangeHits = 0;
+    let dirHits = 0;
+    let iouSum = 0;
+    let majorDevList = [];
+    const calibNotes = [];
+
+    preData.indexRangeForecasts.forEach((pred) => {
+      const act = (actualIndices || []).find((x) => x.key === pred.key);
+      if (!act || !Number.isFinite(act.valNum) || act.valNum <= 0) return;
+
+      const roundPt = (v) => (pred.base >= 1000 ? Math.round(v) : Number(v.toFixed(1)));
+      const actualClose = roundPt(act.valNum);
+      const rawHigh = (Number.isFinite(act.dayHigh) && act.dayHigh > 100) ? act.dayHigh : act.valNum;
+      const rawLow = (Number.isFinite(act.dayLow) && act.dayLow > 100) ? act.dayLow : act.valNum;
+      const actualHigh = roundPt(Math.max(rawHigh, act.valNum));
+      const actualLow = roundPt(Math.min(rawLow, act.valNum));
+      const actualMid = (actualHigh + actualLow) / 2;
+      const actualSpan = Math.max(0.01, actualHigh - actualLow);
+      const predSpan = Math.max(0.01, pred.high - pred.low);
+      const predMid = (pred.high + pred.low) / 2;
+
+      // Full-day range overlap (IoU) & coverage
+      const ovLow = Math.max(pred.low, actualLow);
+      const ovHigh = Math.min(pred.high, actualHigh);
+      const overlap = Math.max(0, ovHigh - ovLow);
+      const unionSpan = Math.max(pred.high, actualHigh) - Math.min(pred.low, actualLow);
+      const iouPct = unionSpan > 0 ? Math.round((overlap / unionSpan) * 100) : 0;
+      const coverPct = Math.round((overlap / actualSpan) * 100);
+      iouSum += iouPct;
+
+      const highOverPct = actualHigh > pred.high ? ((actualHigh - pred.high) / pred.base) * 100 : 0;
+      const lowUnderPct = actualLow < pred.low ? ((pred.low - actualLow) / pred.base) * 100 : 0;
+      const maxBreachPct = Math.max(highOverPct, lowUnderPct);
+
+      // Range hit: either full day stayed inside (<=0.2% tol) or IoU >= 55% or >=75% of actual intraday path fell inside predicted band
+      const inRange = (maxBreachPct <= 0.20) || (iouPct >= 55) || (coverPct >= 75);
+      if (inRange) rangeHits++;
+
+      const predDir = pred.pivot >= pred.base ? 1 : -1;
+      const actDir = act.pct >= 0 ? 1 : -1;
+      const dirOk = (Math.abs(act.pct) < 0.2) || (predDir === actDir);
+      if (dirOk) dirHits++;
+
+      let devDesc = `全天命中 (重合${iouPct}%)`;
+      if (maxBreachPct <= 0.20) {
+        devDesc = `全天落在区间内 (重合${iouPct}%)`;
+      } else if (highOverPct > 0.20 && lowUnderPct > 0.20) {
+        devDesc = `上下双破 (重合${iouPct}%)`;
+      } else if (highOverPct > 0.20) {
+        devDesc = `最高突破上沿 +${highOverPct.toFixed(2)}% (重合${iouPct}%)`;
+      } else if (lowUnderPct > 0.20) {
+        devDesc = `最低跌破下沿 -${lowUnderPct.toFixed(2)}% (重合${iouPct}%)`;
+      }
+
+      const majorThres = pred.key === 'Sh' ? 0.8 : 1.5;
+      const isMajor = (maxBreachPct >= majorThres) || (iouPct < 25);
+      if (isMajor) majorDevList.push(`${pred.name}(${devDesc})`);
+
+      // Auto-calibrate once per trading day based on actual intraday amplitude & midpoint
+      if (!alreadyCalibratedToday) {
+        const oldAmp = Number(calib.ampScale[pred.key]) || 1.0;
+        const oldBias = Number(calib.driftBias[pred.key]) || 0.0;
+        let newAmp = oldAmp;
+        let newBias = oldBias;
+        if (actualSpan > predSpan * 1.18 || maxBreachPct >= majorThres) {
+          newAmp = Math.min(1.45, Number((oldAmp + (isMajor ? 0.08 : 0.04)).toFixed(2)));
+        } else if (actualSpan < predSpan * 0.72 && maxBreachPct <= 0.15) {
+          newAmp = Math.max(0.78, Number((oldAmp - 0.03).toFixed(2)));
+        }
+        const midErr = (actualMid - predMid) / pred.base;
+        if (Math.abs(midErr) >= 0.003) {
+          const step = midErr > 0 ? 0.0008 : -0.0008;
+          newBias = Math.max(-0.005, Math.min(0.005, Number((oldBias + step).toFixed(4))));
+        }
+        if (newAmp !== oldAmp || newBias !== oldBias) {
+          calib.ampScale[pred.key] = newAmp;
+          calib.driftBias[pred.key] = newBias;
+          calibNotes.push(`${pred.name.slice(0, 2)}振幅 ${oldAmp.toFixed(2)}→${newAmp.toFixed(2)} / 中枢漂移 ${(newBias * 100 >= 0 ? '+' : '')}${(newBias * 100).toFixed(2)}%`);
+        }
+      }
+
+      rows.push({
+        key: pred.key, name: pred.name,
+        predLow: pred.low, predHigh: pred.high, predPivot: pred.pivot,
+        actualLow, actualHigh, actualPx: actualClose, actualPct: act.pct,
+        iouPct, coverPct, inRange, dirOk, devDesc, isMajor
+      });
+    });
+
+    const preSecs = (preData.sectorRecommendations || []).map((s) => s.name);
+    const actSecs = (actualTopThemes || []).map((t) => t.name);
+    const matchedSecs = preSecs.filter((ps) => actSecs.some((as) => as.includes(ps.slice(0, 2)) || ps.includes(as.slice(0, 2))));
+
+    const totalIdx = Math.max(1, rows.length);
+    const avgIou = Math.round(iouSum / totalIdx);
+    const accScore = Math.round((avgIou * 0.65) + ((dirHits / totalIdx) * 20) + (matchedSecs.length > 0 ? 15 : 5));
+    const grade = accScore >= 75 ? '🟢 精准' : (accScore >= 55 ? '🟡 良好' : '🔴 偏差较大·已触发校准');
+
+    if (!alreadyCalibratedToday && rows.length > 0) {
+      calib.lastCalibDate = dateStr;
+      calib.history = [{ date: dateStr, score: accScore, avgIou, rangeHits, totalIdx, majorDev: majorDevList.join('、'), calibNotes: calibNotes.join('；') }, ...calib.history.filter((h) => h.date !== dateStr)].slice(0, 20);
+      saveForecastCalib(calib);
+    }
+
+    return {
+      date: dateStr,
+      accScore,
+      avgIou,
+      grade,
+      rangeHits,
+      dirHits,
+      totalIdx,
+      rows,
+      matchedSecs,
+      majorDevList,
+      calibNotes,
+      calibSnapshot: { ampScale: { ...calib.ampScale }, driftBias: { ...calib.driftBias } }
+    };
+  }
+
   // ==================== BUILD POST-MARKET REVIEW (>=15:30) ====================
   async function generatePostMarketBrief(silent) {
     if (generating) return;
@@ -29283,8 +31023,11 @@
     if (updEl) updEl.textContent = '⏳ 正在拉取收盘行情、全市场涨跌停情绪与实盘流水...';
 
     try {
-      const ctx = readMacroContext();
-      const mkt = await fetchMarketBreadthAndZt(bjt.ymd);
+      const [liveIdxMap, mkt] = await Promise.all([
+        fetchLive3Indices(),
+        fetchMarketBreadthAndZt(bjt.ymd)
+      ]);
+      const ctx = applyLiveIndicesToCtx(readMacroContext(), liveIdxMap);
       const todayTrades = readTodayTrades(bjt.dateStr);
 
       // Market mood cycle classification
@@ -29346,10 +31089,14 @@
       const arch = loadArchive();
       const existingNote = (arch[bjt.dateStr] && arch[bjt.dateStr].userNote) || '';
 
+      const todayPre = (arch[bjt.dateStr] && arch[bjt.dateStr].pre) || null;
+      const accuracyReview = evaluatePreVsPostAccuracy(bjt.dateStr, todayPre, ctx.indices, topThemes);
+
       const postData = {
         date: bjt.dateStr,
         updatedAt: bjt.timeStr,
         indices: ctx.indices,
+        accuracyReview,
         finalCap: ctx.finalCap,
         actualPos: ctx.actualPos,
         luCnt: mkt.luCnt,
@@ -29457,6 +31204,47 @@
         </div>`;
     }
 
+    // Render v17.7 Pre-Market Forecast Accuracy Review & Auto-Calibration
+    const accBadge = document.getElementById('dbPostAccBadge');
+    const accBody = document.getElementById('dbPostAccBody');
+    const calibSt = document.getElementById('dbPostCalibStatus');
+    const curCalib = loadForecastCalib();
+    if (calibSt) {
+      calibSt.textContent = `自适应振幅: 上证${Number(curCalib.ampScale.Sh || 1).toFixed(2)}× · 科创${Number(curCalib.ampScale.Kcb || 1).toFixed(2)}× · 创业${Number(curCalib.ampScale.Cyb || 1).toFixed(2)}×`;
+    }
+    if (accBody) {
+      const ar = d.accuracyReview;
+      if (!ar) {
+        if (accBadge) accBadge.textContent = '今日无盘前记录';
+        accBody.innerHTML = '<div class="text-slate-400">今日 09:15 前未生成盘前预测记录，明日盘前打开首页自动生成后，收盘将自动比对精准度并启动自适应校准。</div>';
+      } else {
+        if (accBadge) {
+          accBadge.textContent = `${ar.grade} · ${ar.accScore}分 (均重合 ${ar.avgIou != null ? ar.avgIou : '—'}% · 区间 ${ar.rangeHits}/${ar.totalIdx})`;
+          accBadge.className = ar.accScore >= 80
+            ? 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 text-[10px] font-extrabold'
+            : (ar.accScore >= 60
+              ? 'px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[10px] font-bold'
+              : 'px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 border border-rose-400/50 text-[10px] font-extrabold');
+        }
+        const rowHtml = (ar.rows || []).map((r) => `
+          <div class="rounded-lg bg-slate-950/80 border ${r.isMajor ? 'border-rose-500/50' : (r.inRange ? 'border-emerald-500/35' : 'border-amber-500/35')} p-2">
+            <div class="flex items-center justify-between">
+              <strong class="text-white">${r.name}</strong>
+              <span class="text-[10px] font-bold ${r.inRange ? 'text-emerald-400' : (r.isMajor ? 'text-rose-400' : 'text-amber-300')}">${r.devDesc}</span>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">预测区间 <strong class="text-amber-300">${r.predLow}–${r.predHigh}</strong> · 实际全天 <strong class="text-white">${r.actualLow != null ? `${r.actualLow}–${r.actualHigh}` : r.actualPx}</strong></div>
+            <div class="text-[10px] text-slate-500 mt-0.5">收盘 ${r.actualPx} (${r.actualPct >= 0 ? '+' : ''}${Number(r.actualPct || 0).toFixed(2)}%) · 区间重合度 <strong class="text-cyan-300">${r.iouPct != null ? r.iouPct : '—'}%</strong></div>
+          </div>`).join('');
+        const majorHtml = (ar.majorDevList && ar.majorDevList.length)
+          ? `<div class="rounded-lg bg-rose-950/60 border border-rose-500/45 px-2.5 py-1.5 text-rose-200 font-semibold">⚠️ 大幅偏离记录：${ar.majorDevList.join('、')} — 已自动记录并微调次日预测模型参数${ar.calibNotes && ar.calibNotes.length ? `（${ar.calibNotes.join('；')}）` : ''}。</div>`
+          : (ar.calibNotes && ar.calibNotes.length ? `<div class="text-[10.5px] text-cyan-300">⚙️ 本日已自动微调次日参数：${ar.calibNotes.join('；')}</div>` : '<div class="text-[10.5px] text-emerald-300">✓ 今日走势与盘前预测高度吻合，维持当前参数。</div>');
+        const secHtml = (ar.matchedSecs && ar.matchedSecs.length)
+          ? `<div class="text-[10.5px] text-amber-200">🔥 盘前推荐板块命中今日涨停主线：<strong>${ar.matchedSecs.join('、')}</strong></div>`
+          : '';
+        accBody.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-3 gap-2">${rowHtml}</div><div class="mt-2 space-y-1">${majorHtml}${secHtml}</div>`;
+      }
+    }
+
     if (noteEl && typeof userNote === 'string') {
       noteEl.value = userNote;
     }
@@ -29556,7 +31344,8 @@
         const lds = (s.leaders || []).map((l) => `${l.name}(${l.code} ${l.tag})`).join('、') || '盘中看前排';
         return `${i + 1}. ${s.name} [${s.totalScore}分 · ${s.reasons.join('/')}] -> 龙头：${lds}`;
       }).join('\n');
-      return `【A股每日盘前四维预测 ${p.date}】\n定调：${p.biasLabel}\n目标仓位：${p.finalCap}（实盘仓 ${p.actualPos}）\n全球风险：${gr.levelLabel || '—'} (${gr.composite || '—'}) | AI景气 ${gr.aiScore || '—'} | 战争 ${gr.warScore || '—'} | 地缘 ${gr.geoScore || '—'}\n\n重点关注板块与强势龙头：\n${secs}\n\n操作提示：\n${acts}`;
+      const rngs = (p.indexRangeForecasts || []).map((r) => `- ${r.name}：${r.low}–${r.high}（${r.regime}，分水岭 ${r.pivot}，${r.factors.join(' / ')}）`).join('\n');
+      return `【A股每日盘前四维预测 ${p.date}】\n定调：${p.biasLabel}\n目标仓位：${p.finalCap}（实盘仓 ${p.actualPos}）\n全球风险：${gr.levelLabel || '—'} (${gr.composite || '—'}) | AI景气 ${gr.aiScore || '—'} | 战争 ${gr.warScore || '—'} | 地缘 ${gr.geoScore || '—'}\n\n今日指数点位区间预测：\n${rngs || '—'}\n\n重点关注板块与强势龙头：\n${secs}\n\n操作提示：\n${acts}`;
     }
     if (activeTab === 'post' && rec.post) {
       const r = rec.post;
@@ -29599,7 +31388,8 @@
       }
       if (!userManualTab && activeTab !== 'post') switchTab('post', false);
       if (!userManualCollapse && isCollapsed) setCollapsed(false, false);
-      if (postAutoDoneDate !== bjt.dateStr && !todayRec.post && !generating) {
+      const isLegacyPost = !!(todayRec.post && todayRec.post.accuracyReview && (todayRec.post.accuracyReview.avgIou == null || (Array.isArray(todayRec.post.accuracyReview.rows) && todayRec.post.accuracyReview.rows[0] && todayRec.post.accuracyReview.rows[0].actualLow == null)));
+      if (postAutoDoneDate !== bjt.dateStr && (!todayRec.post || isLegacyPost) && !generating) {
         generatePostMarketBrief(true);
       } else if (todayRec.post && postAutoDoneDate !== bjt.dateStr) {
         renderPostMarketUi(todayRec.post, todayRec.userNote || '');
@@ -29628,7 +31418,8 @@
       const bjt = getBjtNow();
       const rec = loadArchive()[bjt.dateStr] || {};
       if (t === 'pre' && !rec.pre) generatePreMarketBrief(false);
-      if (t === 'post' && !rec.post) generatePostMarketBrief(false);
+      const isLegP = !!(rec.post && rec.post.accuracyReview && (rec.post.accuracyReview.avgIou == null || (Array.isArray(rec.post.accuracyReview.rows) && rec.post.accuracyReview.rows[0] && rec.post.accuracyReview.rows[0].actualLow == null)));
+      if (t === 'post' && (!rec.post || isLegP)) generatePostMarketBrief(false);
       return;
     }
     if (e.target.closest('#btnDbGenerateNow')) {
@@ -29665,6 +31456,13 @@
         renderHistoryList();
         if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast(`已保存 ${dt} 复盘心得`);
       }
+      return;
+    }
+    if (e.target.closest('#btnDbResetCalib')) {
+      localStorage.removeItem(CALIB_KEY);
+      const calibSt = document.getElementById('dbPostCalibStatus');
+      if (calibSt) calibSt.textContent = '自适应参数: 默认(1.00×)';
+      if (window.__v166Bridge && window.__v166Bridge.showToast) window.__v166Bridge.showToast('已重置盘前预测自适应校准参数为默认 1.00×');
       return;
     }
     if (e.target.closest('#btnDbClearHistory')) {
@@ -29723,12 +31521,857 @@
     }
   });
 
-  // Start after initial macro DOM hydrates
-  setTimeout(() => {
+  // Start after all scripts load: 1) hydrate left-dock ladder/intraday UI; 2) ALWAYS fetch live 3 indices immediately; 3) sync 15 stocks
+  setTimeout(async () => {
+    if (window.__v166Bridge && typeof window.__v166Bridge.refreshMacroPanel === 'function') {
+      try { window.__v166Bridge.refreshMacroPanel(); } catch (e) {}
+    }
+    try {
+      await fetchLive3Indices();
+    } catch (e) {}
     tickScheduler();
     setInterval(tickScheduler, 1000);
-  }, 1500);
+    setTimeout(() => {
+      if (window.__v166Bridge && typeof window.__v166Bridge.triggerLiveFetchOnce === 'function') {
+        try { window.__v166Bridge.triggerLiveFetchOnce(); } catch (e) {}
+      }
+    }, 600);
+  }, 350);
 })();
 </script>
-<!-- build: v17.6-clean-4source-premarket-sectors-leaders -->
+
+<script>
+// ============================================================================
+// v18.0 Institutional-Grade Personal Quant Upgrades (P0 + P1 + P2 + P3)
+// P0: Unified Multi-Engine Position Arbiter + 5-Check Pre-Trade Risk Hard Gate
+// P1: Fixed-Capital Portfolio Simulator + 60/40 IS/OOS Split + Limit-Down Carryover
+// P2: Leave-One-Out Factor Ablation + 5-Factor Pearson Collinearity + Live/BT Drift
+// P3: Native IndexedDB Store + Experiment Traceability Ledger + Schema Migration + Staleness Guard
+// ============================================================================
+(function initV18QuantUpgrades() {
+  const SCHEMA_KEY = 'a_share_schema_version';
+  const TARGET_SCHEMA = '18.0';
+  const BENCH_KEY = 'a_share_v18_bt_benchmarks_v1';
+  const EXP_LS_FALLBACK_KEY = 'a_share_v18_exp_ledger_v1';
+  const IDB_NAME = 'AShareQuantDB_v18';
+  const IDB_VER = 1;
+
+  // ---------- P3.1: Schema Migration (Clean legacy dirty cache only, 100% preserve user assets) ----------
+  function runSchemaMigration() {
+    try {
+      const prev = localStorage.getItem(SCHEMA_KEY) || '0';
+      if (prev !== TARGET_SCHEMA) {
+        // Clean legacy daily brief entries that lacked intraday range (actualLow / avgIou)
+        const archKey = 'a_share_v175_daily_brief_archive_v1';
+        const rawArch = localStorage.getItem(archKey);
+        if (rawArch) {
+          const arch = JSON.parse(rawArch);
+          let mutated = false;
+          Object.keys(arch || {}).forEach((dt) => {
+            const p = arch[dt] && arch[dt].post;
+            if (p && p.accuracyReview && (p.accuracyReview.avgIou == null || (Array.isArray(p.accuracyReview.rows) && p.accuracyReview.rows[0] && p.accuracyReview.rows[0].actualLow == null))) {
+              delete arch[dt].post;
+              mutated = true;
+            }
+          });
+          if (mutated) localStorage.setItem(archKey, JSON.stringify(arch));
+        }
+        localStorage.setItem(SCHEMA_KEY, TARGET_SCHEMA);
+      }
+    } catch (e) {}
+  }
+
+  // ---------- P3.2: Native IndexedDB Store (Experiments & Heavy Cache) ----------
+  let idbPromise = null;
+  function openQuantDb() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      if (!window.indexedDB) { resolve(null); return; }
+      try {
+        const req = indexedDB.open(IDB_NAME, IDB_VER);
+        req.onupgradeneeded = (ev) => {
+          const db = ev.target.result;
+          if (!db.objectStoreNames.contains('experiments')) {
+            db.createObjectStore('experiments', { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains('kv_cache')) {
+            db.createObjectStore('kv_cache', { keyPath: 'key' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return idbPromise;
+  }
+
+  async function saveExperimentRecord(rec) {
+    // Always mirror top 40 in localStorage fallback + full archive in IndexedDB
+    try {
+      const arr = JSON.parse(localStorage.getItem(EXP_LS_FALLBACK_KEY) || '[]');
+      arr.unshift(rec);
+      localStorage.setItem(EXP_LS_FALLBACK_KEY, JSON.stringify(arr.slice(0, 40)));
+    } catch (e) {}
+    const db = await openQuantDb();
+    if (db) {
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction('experiments', 'readwrite');
+          tx.objectStore('experiments').put(rec);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      });
+    }
+    await renderExperimentLedger();
+  }
+
+  async function loadExperimentRecords() {
+    const db = await openQuantDb();
+    if (db) {
+      const rows = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction('experiments', 'readonly');
+          const req = tx.objectStore('experiments').getAll();
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+      if (Array.isArray(rows) && rows.length > 0) {
+        return rows.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      }
+    }
+    try {
+      return JSON.parse(localStorage.getItem(EXP_LS_FALLBACK_KEY) || '[]');
+    } catch (e) { return []; }
+  }
+
+  async function clearExperimentRecords() {
+    try { localStorage.removeItem(EXP_LS_FALLBACK_KEY); } catch (e) {}
+    const db = await openQuantDb();
+    if (db) {
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction('experiments', 'readwrite');
+          tx.objectStore('experiments').clear();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      });
+    }
+    await renderExperimentLedger();
+  }
+
+  async function renderExperimentLedger() {
+    const tbody = document.getElementById('v18ExpLedgerBody');
+    const badge = document.getElementById('v18IdbStatusBadge');
+    const db = await openQuantDb();
+    if (badge) {
+      badge.textContent = db ? 'IndexedDB 已连接' : 'localStorage 兼容态';
+    }
+    if (!tbody) return;
+    const rows = await loadExperimentRecords();
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="py-5 text-center text-slate-400">暂无实验台账，运行任意一次三模龙头回测后将自动归档至此。</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.slice(0, 30).map((r) => {
+      const oosCls = (r.oosWr >= r.isWr - 5 && r.oosWr >= 50) ? 'text-emerald-300' : 'text-amber-300';
+      const retCls = (r.portRet || 0) >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      return `<tr class="hover:bg-slate-800/60">
+        <td class="py-1.5 px-2.5 whitespace-nowrap"><span class="text-white font-semibold">${r.timeStr}</span> <span class="text-[9.5px] px-1 rounded bg-indigo-500/25 text-indigo-200">${r.version}</span></td>
+        <td class="py-1.5 px-2 text-cyan-200">${r.routeLabel} <span class="text-[10px] text-slate-400">(${r.poolLabel})</span></td>
+        <td class="py-1.5 px-2 text-slate-300 text-[10.5px]">Top${r.topK} · T+${r.horizon} · ${r.optLabel}</td>
+        <td class="py-1.5 px-2 text-right font-bold text-white">${r.fullWr.toFixed(1)}% <span class="text-slate-400 font-normal">(${r.n}笔)</span></td>
+        <td class="py-1.5 px-2 text-right font-bold ${oosCls}">${r.isWr.toFixed(0)}% → ${r.oosWr.toFixed(0)}%</td>
+        <td class="py-1.5 px-2 text-right font-bold ${retCls}">${r.portRet >= 0 ? '+' : ''}${r.portRet.toFixed(1)}% <span class="text-slate-400">/ -${r.portDd.toFixed(1)}%</span></td>
+        <td class="py-1.5 px-2.5 text-right text-slate-300">${r.carryCount || 0}次 / ${r.skippedFull || 0}笔</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // ---------- P3.3: Static CSV Staleness Check & Live Proxy Notice ----------
+  function checkStaticCsvStaleness() {
+    const tagEl = document.getElementById('csSourceDateTag');
+    if (!tagEl) return;
+    const txt = tagEl.textContent || '';
+    const m = txt.match(/(\d{4}-\d{2}-\d{2})/);
+    if (!m) return;
+    const csvDate = new Date(m[1] + 'T00:00:00Z');
+    const nowBjt = new Date(Date.now() + 8 * 3600 * 1000);
+    const diffDays = Math.floor((nowBjt - csvDate) / (24 * 3600 * 1000));
+    if (diffDays > 3 && !txt.includes('实时代理')) {
+      tagEl.innerHTML = `${txt} <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40 text-[10px] font-bold">⚠️ 静态CSV已滞后${diffDays}天 · 已启用实时成交额/波动率代理观测</span>`;
+    }
+  }
+
+  // ---------- P0.1: Unified Multi-Engine Position Arbiter ----------
+  function parsePctFromEl(id, fallback) {
+    const el = document.getElementById(id);
+    if (!el) return fallback;
+    const m = (el.textContent || '').match(/(\d+)\s*%/);
+    return m ? Number(m[1]) : fallback;
+  }
+
+  function computeArbitratedPositions() {
+    const etfBadgeTxt = (document.getElementById('etfRadarStatusBadge')?.textContent || '');
+    const etfAdj = /托底|护盘|增持/.test(etfBadgeTxt) ? 5 : (/背离|溢价|减持|撤退/.test(etfBadgeTxt) ? -10 : 0);
+    const etfReason = etfAdj > 0 ? '国家队托底+5%' : (etfAdj < 0 ? 'ETF背离/溢价-10%' : '国家队中性0%');
+
+    const keys = [
+      { suf: 'Sh', name: '上证指数' },
+      { suf: 'Kcb', name: '科创50' },
+      { suf: 'Cyb', name: '创业板指' }
+    ];
+    const items = keys.map(({ suf, name }) => {
+      const dirB = parsePctFromEl('idxDirBCap' + suf, 50);
+      const grCap = parsePctFromEl('idxGrCap' + suf, 100);
+      const grLvl = (document.getElementById('idxGrLvl' + suf)?.textContent || 'L2').trim();
+      const intraTxt = (document.getElementById('idxIntradayBadge' + suf)?.textContent || '');
+      const intraAdj = /杀跌|派发|破位|卖出|减仓/.test(intraTxt) ? -10 : 0;
+
+      const hardCeiling = Math.min(dirB, grCap);
+      const vetoedByGr = grCap < dirB;
+      // ETF +5% can never breach hard global risk ceiling
+      const finalCap = Math.max(0, Math.min(hardCeiling, hardCeiling + etfAdj + intraAdj));
+
+      // Reconcile the left-dock cap pill so user never sees conflicting 55% vs <=25%
+      const capPill = document.getElementById('idxDirBCap' + suf);
+      if (capPill) {
+        let subTag = capPill.querySelector('.v18-arb-sub');
+        if (vetoedByGr) {
+          if (!subTag) {
+            subTag = document.createElement('span');
+            subTag.className = 'v18-arb-sub ml-1 px-1 py-0.2 rounded bg-rose-600/80 text-white text-[9.5px] font-extrabold';
+            capPill.appendChild(subTag);
+          }
+          subTag.textContent = `终仓${finalCap}%`;
+          capPill.title = `指令B原始目标 ${dirB}%，被全球风险 ${grLvl}(上限≤${grCap}%) 硬压顶 → 仲裁终仓 ${finalCap}%`;
+        } else if (subTag) {
+          subTag.remove();
+        }
+      }
+
+      return { suf, name, dirB, grCap, grLvl, etfAdj, etfReason, intraAdj, vetoedByGr, finalCap };
+    });
+
+    const avgFinal = Math.round(items.reduce((a, x) => a + x.finalCap, 0) / items.length);
+    const anyVeto = items.some((x) => x.vetoedByGr);
+
+    const mainEl = document.getElementById('v17FinalCapMain');
+    const splitEl = document.getElementById('v17FinalCapSplit');
+    const vetoTag = document.getElementById('v18ArbiterVetoTag');
+    if (mainEl) {
+      mainEl.textContent = `${avgFinal}%`;
+      mainEl.className = 'text-sm font-extrabold ' + (avgFinal <= 25 ? 'text-rose-400' : (avgFinal <= 45 ? 'text-amber-300' : 'text-emerald-300'));
+    }
+    if (splitEl) {
+      splitEl.textContent = `上证 ${items[0].finalCap}% · 科创 ${items[1].finalCap}% · 创业 ${items[2].finalCap}%`;
+    }
+    if (vetoTag) vetoTag.classList.toggle('hidden', !anyVeto);
+
+    const grid = document.getElementById('v18ArbiterGrid');
+    if (grid) {
+      grid.innerHTML = items.map((it) => `
+        <div class="rounded-lg bg-slate-950/90 border ${it.vetoedByGr ? 'border-rose-500/50' : 'border-slate-700/80'} px-2.5 py-2 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-white">${it.name}</span>
+            <span class="font-extrabold ${it.finalCap <= 25 ? 'text-rose-400' : (it.finalCap <= 45 ? 'text-amber-300' : 'text-emerald-300')}">仲裁终仓 ${it.finalCap}%</span>
+          </div>
+          <div class="text-[10px] text-slate-400">
+            指令B <strong class="text-slate-200">${it.dirB}%</strong> · 全球${it.grLvl} <strong class="${it.vetoedByGr ? 'text-rose-300' : 'text-slate-200'}">≤${it.grCap}%</strong> · ${it.etfReason}${it.intraAdj < 0 ? ' · 盘中刹车-10%' : ''}
+          </div>
+          ${it.vetoedByGr ? `<div class="text-[10px] text-rose-300 font-semibold">⚠️ 全球风险硬上限覆盖指令B，禁止按 ${it.dirB}% 满额加仓</div>` : `<div class="text-[10px] text-emerald-300">✓ 多引擎无冲突，按 ${it.finalCap}% 执行</div>`}
+        </div>
+      `).join('');
+    }
+    return { avgFinal, anyVeto, items };
+  }
+
+  // ---------- P0.2: 5-Check Pre-Trade Risk Hard Gate ----------
+  function evaluatePreTradeGate(order) {
+    const box = document.getElementById('v18PreTradeGateBox');
+    const verdictEl = document.getElementById('v18GateVerdict');
+    const listEl = document.getElementById('v18GateChecksList');
+    const ovWrap = document.getElementById('v18ForceOverrideWrap');
+
+    const code = String(order.code || '').trim();
+    const buyPx = Number(order.buyPx) || 0;
+    const qty = Math.max(0, Number(order.qty) || 0);
+    const strat = String(order.strategy || '');
+    const isBuyOrder = !(Number(order.sellPx) > 0 && strat.includes('反T'));
+    const orderVal = buyPx * qty;
+
+    const arb = computeArbitratedPositions();
+    const bridge = window.__v166Bridge || {};
+    const catalog = (bridge.getCatalog && bridge.getCatalog()) || [];
+    const appSt = (bridge.getAppState && bridge.getAppState()) || { stocks: {} };
+    const cash = Math.max(0, Number(document.getElementById('pfCashInput')?.value) || 0);
+
+    let totalHoldMv = 0;
+    const indMv = {};
+    const stockMv = {};
+    catalog.forEach((m) => {
+      const st = appSt.stocks && appSt.stocks[m.code];
+      const sh = st ? Math.max(0, Number(st.shares) || 0) : 0;
+      const px = st ? (Number(st.currentPrice) || m.defaultPrice || 0) : (m.defaultPrice || 0);
+      const mv = sh * px;
+      totalHoldMv += mv;
+      stockMv[m.code] = mv;
+      const ind = m.industry || m.sector || '科技/其他';
+      indMv[ind] = (indMv[ind] || 0) + mv;
+    });
+
+    const totalEquity = Math.max(totalHoldMv + cash, orderVal > 0 ? orderVal * 2 : 100000);
+    const meta = catalog.find((m) => m.code === code);
+    const stockInd = meta ? (meta.industry || meta.sector || '科技/其他') : '其他赛道';
+
+    const newTotalPosPct = ((totalHoldMv + (isBuyOrder ? orderVal : 0)) / totalEquity) * 100;
+    const newIndPct = (((indMv[stockInd] || 0) + (isBuyOrder ? orderVal : 0)) / totalEquity) * 100;
+    const newSinglePct = (((stockMv[code] || 0) + (isBuyOrder ? orderVal : 0)) / totalEquity) * 100;
+
+    const grTxt = (document.getElementById('grQuickAlertLvlBadge')?.textContent || '').trim();
+    const isGrHighRisk = /L4|L3|红|橙/.test(grTxt);
+    const isChaseStrat = /三模龙头|一进二|正T/.test(strat);
+
+    // Check 40-day resistance cache if available on window
+    let distResPct = null;
+    try {
+      const resCache = window.__v113ResCache || (bridge.getV113ResCache && bridge.getV113ResCache());
+      if (resCache && code && resCache[code] && Number.isFinite(resCache[code].distResPct)) {
+        distResPct = resCache[code].distResPct;
+      }
+    } catch (e) {}
+
+    const checks = [];
+    const redReasons = [];
+
+    if (orderVal <= 0) {
+      if (verdictEl) verdictEl.textContent = '🟢 5道事前校验待检（输入代码/价格/股数自动实时核算）';
+      if (listEl) listEl.innerHTML = '';
+      if (ovWrap) ovWrap.classList.add('hidden');
+      return { blocked: false, redReasons: [] };
+    }
+
+    // Gate 1: Total Position vs Arbitrated Cap
+    const g1Fail = isBuyOrder && newTotalPosPct > arb.avgFinal + 2;
+    checks.push({ ok: !g1Fail, label: `① 总仓 ${newTotalPosPct.toFixed(0)}% vs 终仓上限${arb.avgFinal}%` });
+    if (g1Fail) redReasons.push(`超总仓位仲裁上限(${newTotalPosPct.toFixed(0)}% > ${arb.avgFinal}%)`);
+
+    // Gate 2: Single Industry >= 40%
+    const g2Fail = isBuyOrder && newIndPct >= 40;
+    checks.push({ ok: !g2Fail, label: `② ${stockInd}占比 ${newIndPct.toFixed(0)}% (红线40%)` });
+    if (g2Fail) redReasons.push(`单一行业[${stockInd}]集中度超红线(${newIndPct.toFixed(0)}% ≥ 40%)`);
+
+    // Gate 3: Single Stock >= 25%
+    const g3Fail = isBuyOrder && newSinglePct >= 25;
+    checks.push({ ok: !g3Fail, label: `③ 单票占比 ${newSinglePct.toFixed(0)}% (红线25%)` });
+    if (g3Fail) redReasons.push(`单票仓位过重(${newSinglePct.toFixed(0)}% ≥ 25%)`);
+
+    // Gate 4: Global Risk L3/L4 Chase Guard
+    const g4Fail = isBuyOrder && isGrHighRisk && isChaseStrat;
+    checks.push({ ok: !g4Fail, label: `④ 全球风险 ${grTxt.split('·')[0].trim()}` });
+    if (g4Fail) redReasons.push(`全球风险处于${grTxt.split('·')[0].trim()}高危期，禁止[${strat}]激进开新仓`);
+
+    // Gate 5: 40-Day Dense Resistance Space (<2.5%)
+    const g5Fail = isBuyOrder && distResPct !== null && distResPct < 2.5;
+    checks.push({ ok: !g5Fail, label: distResPct !== null ? `⑤ 距40日压 ${distResPct.toFixed(1)}% (线2.5%)` : '⑤ 40日压力未检(放行)' });
+    if (g5Fail) redReasons.push(`距40日密集压力仅 ${distResPct.toFixed(1)}% (<2.5%)，防追高接盘`);
+
+    const blocked = redReasons.length > 0;
+    if (box) {
+      box.className = 'rounded-lg border px-3 py-2 text-[11px] space-y-1.5 ' + (blocked ? 'border-rose-300 bg-rose-50/85' : 'border-emerald-200 bg-emerald-50/70');
+    }
+    if (verdictEl) {
+      verdictEl.className = 'font-bold ' + (blocked ? 'text-rose-700' : 'text-emerald-800');
+      verdictEl.textContent = blocked
+        ? `🔴 触发 ${redReasons.length} 项风控红灯（默认拦截提交）：${redReasons[0]}`
+        : '🟢 5道事前风控校验全部通过，准予执行与记账';
+    }
+    if (listEl) {
+      listEl.innerHTML = checks.map((c) => `<span class="px-1.5 py-0.5 rounded border font-semibold ${c.ok ? 'bg-white text-emerald-700 border-emerald-200' : 'bg-rose-600 text-white border-rose-700'}">${c.ok ? '✓' : '✕'} ${c.label}</span>`).join('');
+    }
+    if (ovWrap) ovWrap.classList.toggle('hidden', !blocked);
+    return { blocked, redReasons };
+  }
+
+  // ---------- P1: Fixed-Capital Portfolio Simulator + 60/40 IS/OOS + P2: Ablation ----------
+  function simulateFixedCapitalPortfolio(trades, initialCapital, maxSlots, horizon) {
+    const sorted = (trades || []).slice().sort((a, b) => (a.entryDate || a.date || '').localeCompare(b.entryDate || b.date || ''));
+    if (!sorted.length) {
+      return { finalEq: initialCapital, compRet: 0, maxDd: 0, calmar: 0, taken: 0, skippedFull: 0, carryCount: 0, avgUtil: 0 };
+    }
+    let cash = initialCapital;
+    const openPos = []; // { exitDate, alloc, netRet }
+    let peak = initialCapital;
+    let maxDd = 0;
+    let taken = 0;
+    let skippedFull = 0;
+    let carryCount = 0;
+    let utilSum = 0;
+    let utilSamples = 0;
+
+    // Group trades by entryDate (fallback to signal date)
+    const byEntry = new Map();
+    sorted.forEach((t) => {
+      const ed = t.entryDate || t.date;
+      if (!byEntry.has(ed)) byEntry.set(ed, []);
+      byEntry.get(ed).push(t);
+    });
+    const dates = Array.from(byEntry.keys()).sort();
+
+    const settleBeforeOrOn = (dt) => {
+      for (let i = openPos.length - 1; i >= 0; i--) {
+        if (openPos[i].exitDate <= dt) {
+          const p = openPos.splice(i, 1)[0];
+          cash += p.alloc * (1 + p.netRet / 100);
+        }
+      }
+    };
+
+    dates.forEach((dt) => {
+      settleBeforeOrOn(dt);
+      const dayTrades = byEntry.get(dt) || [];
+      dayTrades.forEach((t) => {
+        if (openPos.length >= maxSlots) {
+          skippedFull++;
+          return;
+        }
+        const curEq = cash + openPos.reduce((a, p) => a + p.alloc, 0);
+        const slotBudget = Math.min(cash, curEq / Math.max(1, maxSlots));
+        if (slotBudget < curEq * 0.05) {
+          skippedFull++;
+          return;
+        }
+        cash -= slotBudget;
+        const exDt = t.exitDate || dt;
+        openPos.push({ exitDate: exDt, alloc: slotBudget, netRet: t.netRet });
+        taken++;
+        if ((t.carryDays || 0) > 0) carryCount++;
+      });
+      const eqNow = cash + openPos.reduce((a, p) => a + p.alloc, 0);
+      const invested = openPos.reduce((a, p) => a + p.alloc, 0);
+      utilSum += eqNow > 0 ? (invested / eqNow) * 100 : 0;
+      utilSamples++;
+      if (eqNow > peak) peak = eqNow;
+      const dd = peak > 0 ? ((peak - eqNow) / peak) * 100 : 0;
+      if (dd > maxDd) maxDd = dd;
+    });
+
+    // Settle all remaining open trades
+    while (openPos.length) {
+      const p = openPos.shift();
+      cash += p.alloc * (1 + p.netRet / 100);
+    }
+    if (cash > peak) peak = cash;
+    const endDd = peak > 0 ? ((peak - cash) / peak) * 100 : 0;
+    if (endDd > maxDd) maxDd = endDd;
+
+    const compRet = ((cash - initialCapital) / initialCapital) * 100;
+    const calmar = maxDd > 0.2 ? (compRet / maxDd) : (compRet > 0 ? 9.99 : 0);
+    return {
+      finalEq: cash,
+      compRet,
+      maxDd,
+      calmar,
+      taken,
+      skippedFull,
+      carryCount,
+      avgUtil: utilSamples ? utilSum / utilSamples : 0
+    };
+  }
+
+  function calcSimpleStats(list) {
+    const n = list.length;
+    if (!n) return { n: 0, wr: 0, avg: 0, pf: 0 };
+    const w = list.filter((x) => x.netRet > 0);
+    const l = list.filter((x) => x.netRet <= 0);
+    const gw = w.reduce((a, x) => a + x.netRet, 0);
+    const gl = Math.abs(l.reduce((a, x) => a + x.netRet, 0));
+    return {
+      n,
+      wr: (w.length / n) * 100,
+      avg: list.reduce((a, x) => a + x.netRet, 0) / n,
+      pf: gl > 0 ? gw / gl : (gw > 0 ? 9.99 : 0)
+    };
+  }
+
+  let activePortTier = 'SA'; // 'SA' | 'S'
+  let lastPortSimState = null;
+
+  function renderPortSimCard() {
+    if (!lastPortSimState) return;
+    const { portSA, portS, maxSlots } = lastPortSimState;
+    const isS = activePortTier === 'S';
+    const port = isS ? portS : portSA;
+    const peer = isS ? portSA : portS;
+    const peerName = isS ? 'S+A级' : '仅S级';
+
+    document.querySelectorAll('.v18-port-tier-btn').forEach((b) => {
+      const act = b.getAttribute('data-v18-port-tier') === activePortTier;
+      b.className = act
+        ? 'v18-port-tier-btn px-1.5 py-0.2 rounded bg-cyan-500 text-slate-950 font-extrabold transition cursor-pointer'
+        : 'v18-port-tier-btn px-1.5 py-0.2 rounded text-slate-300 hover:text-white font-semibold transition cursor-pointer';
+    });
+
+    const calBadge = document.getElementById('v18PortCalmarBadge');
+    const portBody = document.getElementById('v18PortSimBody');
+    if (calBadge) {
+      calBadge.textContent = `Calmar ${port.calmar.toFixed(2)}`;
+      calBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold border ' + (port.calmar >= 1.5 ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-amber-500/20 text-amber-200 border-amber-400/40');
+    }
+    if (portBody) {
+      const retCls = port.compRet >= 0 ? 'text-rose-400' : 'text-emerald-400';
+      portBody.innerHTML = `
+        <div class="flex justify-between"><span>期末净资产 (${isS ? '仅S级' : 'S+A级'}):</span><strong class="${retCls}">¥${(port.finalEq / 10000).toFixed(2)}万 (${port.compRet >= 0 ? '+' : ''}${port.compRet.toFixed(2)}%)</strong></div>
+        <div class="flex justify-between"><span>组合真实最大回撤:</span><strong class="text-rose-300">-${port.maxDd.toFixed(2)}%</strong></div>
+        <div class="flex justify-between"><span>实际成交 / 满仓槽位拦截:</span><strong class="text-white">${port.taken}笔 / <span class="text-amber-300">${port.skippedFull}笔</span></strong></div>
+        <div class="flex justify-between"><span>一字跌停卖不出顺延:</span><strong class="${port.carryCount > 0 ? 'text-rose-400' : 'text-emerald-300'}">${port.carryCount} 次</strong></div>
+        <div class="flex justify-between"><span>槽位利用率 / 对照${peerName}:</span><strong class="text-cyan-200">${port.avgUtil.toFixed(1)}% · <span class="text-amber-200">${peer.compRet >= 0 ? '+' : ''}${peer.compRet.toFixed(1)}%/DD-${peer.maxDd.toFixed(1)}%</span></strong></div>
+      `;
+    }
+  }
+
+  function onTriBacktestDone(cfg) {
+    const advGrid = document.getElementById('v18TriAdvGrid');
+    if (advGrid) advGrid.classList.remove('hidden');
+
+    const tradesC = cfg.rawTradesC || cfg.themeTrades || [];
+    const tradesCS = cfg.rawTradesCS || [];
+    const maxSlots = Math.max(1, Number(cfg.topK) || 3);
+    const port = simulateFixedCapitalPortfolio(tradesC, 1000000, maxSlots, cfg.horizon || 3);
+    const portS = simulateFixedCapitalPortfolio(tradesCS, 1000000, maxSlots, cfg.horizon || 3);
+
+    lastPortSimState = { portSA: port, portS, maxSlots };
+    renderPortSimCard();
+
+    // 2. Render 60/40 IS/OOS Split & Market Regime Breakdown
+    const uniqDates = Array.from(new Set(tradesC.map((t) => t.date))).sort();
+    const splitIdx = Math.max(1, Math.floor(uniqDates.length * 0.6));
+    const cutoffDt = uniqDates[splitIdx] || '9999-12-31';
+    const isTrades = tradesC.filter((t) => t.date < cutoffDt);
+    const oosTrades = tradesC.filter((t) => t.date >= cutoffDt);
+    const isSt = calcSimpleStats(isTrades);
+    const oosSt = calcSimpleStats(oosTrades);
+
+    const idxMap = cfg.idxMap || new Map();
+    const normTrades = tradesC.filter((t) => { const x = idxMap.get(t.date); return !x || x.severity === 'NORMAL'; });
+    const weakTrades = tradesC.filter((t) => { const x = idxMap.get(t.date); return x && x.severity !== 'NORMAL'; });
+    const normSt = calcSimpleStats(normTrades);
+    const weakSt = calcSimpleStats(weakTrades);
+
+    const oosDrop = isSt.wr - oosSt.wr;
+    const oosOk = oosSt.n >= 3 && oosSt.wr >= 50 && oosDrop <= 12;
+    const oosBadge = document.getElementById('v18OosVerdictBadge');
+    const isOosBody = document.getElementById('v18IsOosBody');
+    if (oosBadge) {
+      oosBadge.textContent = oosSt.n < 3 ? '样本偏少' : (oosOk ? '✅ OOS稳健通过' : '⚠️ OOS衰减警惕');
+      oosBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-bold border ' + (oosOk ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-amber-500/20 text-amber-200 border-amber-400/40');
+    }
+    if (isOosBody) {
+      isOosBody.innerHTML = `
+        <div class="flex justify-between"><span>前60%样本内 (IS):</span><strong class="text-white">${isSt.wr.toFixed(1)}% (${isSt.n}笔 · 均${isSt.avg >= 0 ? '+' : ''}${isSt.avg.toFixed(2)}%)</strong></div>
+        <div class="flex justify-between"><span>后40%样本外 (OOS):</span><strong class="${oosOk ? 'text-emerald-300' : 'text-amber-300'}">${oosSt.wr.toFixed(1)}% (${oosSt.n}笔 · 均${oosSt.avg >= 0 ? '+' : ''}${oosSt.avg.toFixed(2)}%)</strong></div>
+        <div class="flex justify-between border-t border-slate-800 pt-1"><span>大盘常态日表现:</span><strong class="text-cyan-200">${normSt.wr.toFixed(1)}% (${normSt.n}笔 · PF ${normSt.pf.toFixed(2)})</strong></div>
+        <div class="flex justify-between"><span>大盘弱势/震荡日:</span><strong class="${weakSt.wr >= 50 ? 'text-emerald-300' : 'text-rose-300'}">${weakSt.wr.toFixed(1)}% (${weakSt.n}笔 · PF ${weakSt.pf.toFixed(2)})</strong></div>
+        <div class="text-[10px] text-slate-400">切分日：${cutoffDt === '9999-12-31' ? '—' : cutoffDt}（零未来函数时间轴严格切分）</div>
+      `;
+    }
+
+    // 3. Render Leave-One-Out Factor Ablation
+    const ablBody = document.getElementById('v18AblationBody');
+    if (ablBody) {
+      const dWeakGuardWr = cfg.saB.winRate - cfg.saA.winRate;
+      const dWeakGuardDd = cfg.saA.maxDd - cfg.saB.maxDd; // positive means DD reduced
+      const dFirstOptWr = cfg.saC.winRate - cfg.saB.winRate;
+      const dFirstOptDd = cfg.saB.maxDd - cfg.saC.maxDd;
+      const dSConcWr = cfg.sC.winRate - cfg.saC.winRate;
+
+      const fmtTag = (good) => good
+        ? '<span class="px-1 rounded bg-emerald-500/20 text-emerald-300 font-bold">✅正贡献</span>'
+        : '<span class="px-1 rounded bg-amber-500/20 text-amber-300 font-bold">⚠️待调参</span>';
+
+      ablBody.innerHTML = `
+        <div class="flex justify-between items-center gap-1"><span>弱市折扣风控 (B vs A):</span><span>胜率${dWeakGuardWr >= 0 ? '+' : ''}${dWeakGuardWr.toFixed(1)}pp · 回撤${dWeakGuardDd >= 0 ? '降' : '增'}${Math.abs(dWeakGuardDd).toFixed(1)}% ${fmtTag(dWeakGuardWr >= 0 || dWeakGuardDd >= 1)}</span></div>
+        <div class="flex justify-between items-center gap-1"><span>v17.3首发+严控A (C vs B):</span><span>胜率${dFirstOptWr >= 0 ? '+' : ''}${dFirstOptWr.toFixed(1)}pp · 回撤${dFirstOptDd >= 0 ? '降' : '增'}${Math.abs(dFirstOptDd).toFixed(1)}% ${fmtTag(dFirstOptWr >= 0 || dFirstOptDd >= 1)}</span></div>
+        <div class="flex justify-between items-center gap-1"><span>聚焦S级真龙 (S vs S+A):</span><span>胜率${dSConcWr >= 0 ? '+' : ''}${dSConcWr.toFixed(1)}pp · PF ${cfg.sC.pf.toFixed(2)} ${fmtTag(dSConcWr >= 0)}</span></div>
+        <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1">结论：优先保留标注「✅正贡献」模块，若某项连续OOS负贡献请关闭其开关。</div>
+      `;
+    }
+
+    // 4. Save Benchmark for Live-vs-Backtest Drift Reconciliation + Log to IndexedDB Experiment Ledger
+    try {
+      const bm = JSON.parse(localStorage.getItem(BENCH_KEY) || '{}');
+      bm['三模龙头'] = { winRate: cfg.saC.winRate, oosWr: oosSt.wr, pf: cfg.saC.pf, slipBase: 0.10, updatedAt: new Date().toLocaleDateString('zh-CN') };
+      if (cfg.route === 'routeB') {
+        bm['一进二打板'] = { winRate: cfg.sC.winRate || cfg.saC.winRate, oosWr: oosSt.wr, pf: cfg.sC.pf || cfg.saC.pf, slipBase: 0.15, updatedAt: new Date().toLocaleDateString('zh-CN') };
+      }
+      localStorage.setItem(BENCH_KEY, JSON.stringify(bm));
+    } catch (e) {}
+
+    saveExperimentRecord({
+      id: 'exp_' + Date.now(),
+      ts: Date.now(),
+      timeStr: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }),
+      version: 'v18.0',
+      routeLabel: cfg.route === 'routeB' ? '路线B(全市场首板)' : '路线A(动态真龙池)',
+      poolLabel: cfg.validPoolLabel || '动态池',
+      topK: maxSlots,
+      horizon: cfg.horizon || 3,
+      optLabel: cfg.optLabel || 'v17.3默认',
+      n: cfg.saC.n,
+      fullWr: cfg.saC.winRate,
+      isWr: isSt.wr,
+      oosWr: oosSt.wr,
+      portRet: port.compRet,
+      portDd: port.maxDd,
+      carryCount: port.carryCount,
+      skippedFull: port.skippedFull
+    });
+  }
+
+  // ---------- P2.2: 5-Factor Pearson Collinearity Monitor ----------
+  function pearsonR(xs, ys) {
+    const n = Math.min(xs.length, ys.length);
+    if (n < 4) return 0;
+    const mx = xs.reduce((a, v) => a + v, 0) / n;
+    const my = ys.reduce((a, v) => a + v, 0) / n;
+    let num = 0, dx = 0, dy = 0;
+    for (let i = 0; i < n; i++) {
+      const a = xs[i] - mx, b = ys[i] - my;
+      num += a * b; dx += a * a; dy += b * b;
+    }
+    const den = Math.sqrt(dx * dy);
+    return den > 1e-6 ? num / den : 0;
+  }
+
+  function renderCollinearity(leaders) {
+    const bar = document.getElementById('v18TriCollinearityBar');
+    if (!bar) return;
+    if (!Array.isArray(leaders) || leaders.length < 4) {
+      bar.classList.add('hidden');
+      return;
+    }
+    const dims = [
+      { key: 'sTrend', label: '首发趋势' },
+      { key: 'sFlow',  label: '资金占比' },
+      { key: 'sRank',  label: '板块卡位' },
+      { key: 'sLiq',   label: '换手活性' },
+      { key: 'sConfirm', label: '新闻舆情' }
+    ];
+    let maxAbsR = 0;
+    let maxPair = '';
+    const highPairs = [];
+    for (let i = 0; i < dims.length; i++) {
+      for (let j = i + 1; j < dims.length; j++) {
+        const xs = leaders.map((x) => Number(x[dims[i].key]) || 0);
+        const ys = leaders.map((x) => Number(x[dims[j].key]) || 0);
+        const r = pearsonR(xs, ys);
+        const ar = Math.abs(r);
+        if (ar > maxAbsR) {
+          maxAbsR = ar;
+          maxPair = `${dims[i].label}×${dims[j].label} (r=${r >= 0 ? '+' : ''}${r.toFixed(2)})`;
+        }
+        if (ar >= 0.75) {
+          highPairs.push(`${dims[i].label}×${dims[j].label}(r=${r.toFixed(2)})`);
+        }
+      }
+    }
+    bar.classList.remove('hidden');
+    if (highPairs.length > 0) {
+      bar.className = 'rounded-lg bg-amber-950/50 border border-amber-500/45 px-3 py-1.5 text-[10.5px] text-amber-200 flex flex-wrap items-center justify-between gap-2 tabular-nums';
+      bar.innerHTML = `<span>📐 <strong>5维因子共线性体检</strong>（样本${leaders.length}只）：最高相关 <strong>${maxPair}</strong></span><span class="font-bold text-amber-300">⚠️ 检测到高共线性(${highPairs.join('、')})，请警惕重复给同一种热度打分</span>`;
+    } else {
+      bar.className = 'rounded-lg bg-slate-900/85 border border-emerald-500/35 px-3 py-1.5 text-[10.5px] text-slate-300 flex flex-wrap items-center justify-between gap-2 tabular-nums';
+      bar.innerHTML = `<span>📐 <strong>5维因子共线性体检</strong>（样本${leaders.length}只）：最高相关 <strong class="text-cyan-200">${maxPair || '无显著重叠'}</strong></span><span class="font-bold text-emerald-300">✅ 5维正交性良好 (|r| &lt; 0.75，无明显重复计分)</span>`;
+    }
+  }
+
+  // ---------- P2.3: Live-vs-Backtest Drift Reconciliation ----------
+  function renderDriftTable(closedTrades) {
+    const tbody = document.getElementById('v18DriftTableBody');
+    if (!tbody) return;
+    let bm = {};
+    try { bm = JSON.parse(localStorage.getItem(BENCH_KEY) || '{}'); } catch (e) {}
+    const defaultBm = {
+      '策略L正T': { winRate: 62.0, slipBase: 0.10 },
+      '反T高抛':  { winRate: 60.0, slipBase: 0.10 },
+      '三模龙头': { winRate: 58.0, slipBase: 0.10 },
+      '一进二打板': { winRate: 56.0, slipBase: 0.15 },
+      '网格波段': { winRate: 65.0, slipBase: 0.08 }
+    };
+    const strats = Object.keys(defaultBm);
+    const rows = strats.map((stName) => {
+      const list = (closedTrades || []).filter((t) => t.strategy === stName);
+      const ref = bm[stName] || defaultBm[stName];
+      if (!list.length && !bm[stName]) return '';
+      const wins = list.filter((t) => (t.netPnl || 0) > 0).length;
+      const liveWr = list.length ? (wins / list.length) * 100 : null;
+      const drift = liveWr !== null ? (liveWr - ref.winRate) : null;
+      const slips = list.filter((t) => Number.isFinite(t.slipPct)).map((t) => t.slipPct);
+      const avgSlip = slips.length ? slips.reduce((a, v) => a + v, 0) / slips.length : null;
+
+      let diagHtml = '<span class="text-slate-400">待实盘闭环样本</span>';
+      if (list.length >= 5 && ((drift !== null && drift < -10) || (avgSlip !== null && avgSlip > 0.35))) {
+        diagHtml = '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-extrabold">🔴 漂移失真预警：建议暂停或缩半仓复核参数</span>';
+      } else if (list.length > 0 && drift !== null && drift < -5) {
+        diagHtml = '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">🟡 轻度跑输回测：观察滑点与执行纪律</span>';
+      } else if (list.length > 0) {
+        diagHtml = '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">🟢 实盘与回测口径一致，健康运行</span>';
+      }
+
+      return `<tr class="hover:bg-slate-50">
+        <td class="py-2 px-2.5 font-bold text-slate-900">${stName}</td>
+        <td class="py-2 px-2 text-right">${list.length} 笔</td>
+        <td class="py-2 px-2 text-right">${liveWr !== null ? `<strong>${liveWr.toFixed(1)}%</strong>` : '—'} <span class="text-slate-400">vs ${ref.winRate.toFixed(1)}%</span></td>
+        <td class="py-2 px-2 text-right font-bold ${drift === null ? 'text-slate-400' : (drift >= 0 ? 'text-emerald-600' : 'text-rose-600')}">${drift === null ? '—' : `${drift >= 0 ? '+' : ''}${drift.toFixed(1)}pp`}</td>
+        <td class="py-2 px-2 text-right ${avgSlip !== null && avgSlip > 0.35 ? 'text-rose-600 font-bold' : 'text-slate-700'}">${avgSlip !== null ? `${avgSlip >= 0 ? '+' : ''}${avgSlip.toFixed(2)}%` : '—'} <span class="text-slate-400">/ ${ref.slipBase.toFixed(2)}%</span></td>
+        <td class="py-2 px-2.5">${diagHtml}</td>
+      </tr>`;
+    }).filter(Boolean);
+
+    tbody.innerHTML = rows.length
+      ? rows.join('')
+      : '<tr><td colspan="6" class="py-5 text-center text-slate-400">运行回测或录入实盘闭环单后，自动生成实盘-回测漂移对账。</td></tr>';
+  }
+
+  // ---------- Event Bindings & Public Bridge ----------
+  async function getArchivedZtPool(ymd) {
+    const db = await openQuantDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('kv_cache', 'readonly');
+        const req = tx.objectStore('kv_cache').get('zt_pool_' + ymd);
+        req.onsuccess = () => resolve(req.result && Array.isArray(req.result.pool) ? req.result.pool : null);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  async function saveArchivedZtPool(ymd, pool) {
+    if (!ymd || !Array.isArray(pool) || !pool.length) return false;
+    const db = await openQuantDb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('kv_cache', 'readwrite');
+        tx.objectStore('kv_cache').put({ key: 'zt_pool_' + ymd, ymd, pool, ts: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  async function countArchivedZtPools() {
+    const db = await openQuantDb();
+    if (!db) return 0;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('kv_cache', 'readonly');
+        const req = tx.objectStore('kv_cache').getAllKeys();
+        req.onsuccess = () => {
+          const keys = Array.isArray(req.result) ? req.result : [];
+          resolve(keys.filter((k) => String(k).startsWith('zt_pool_')).length);
+        };
+        req.onerror = () => resolve(0);
+      } catch (e) { resolve(0); }
+    });
+  }
+
+  window.__v18Quant = {
+    getArbiter: computeArbitratedPositions,
+    checkPreTradeGate: evaluatePreTradeGate,
+    onTriBacktestDone,
+    renderCollinearity,
+    renderDriftTable,
+    renderExperimentLedger,
+    getArchivedZtPool,
+    saveArchivedZtPool,
+    countArchivedZtPools
+  };
+
+  document.addEventListener('click', async (e) => {
+    const portTierBtn = e.target.closest('.v18-port-tier-btn');
+    if (portTierBtn) {
+      activePortTier = portTierBtn.getAttribute('data-v18-port-tier') || 'SA';
+      renderPortSimCard();
+      return;
+    }
+    if (e.target.closest('#btnV18ArbiterToggle')) {
+      const dr = document.getElementById('v18ArbiterDrawer');
+      if (dr) {
+        dr.classList.toggle('hidden');
+        computeArbitratedPositions();
+      }
+      return;
+    }
+    if (e.target.closest('#btnV18ArbiterClose')) {
+      const dr = document.getElementById('v18ArbiterDrawer');
+      if (dr) dr.classList.add('hidden');
+      return;
+    }
+    if (e.target.closest('#btnV18ExpExport')) {
+      const rows = await loadExperimentRecords();
+      if (!rows.length) { alert('暂无实验台账可导出'); return; }
+      const header = '时间,版本,路线,数据池,TopK,周期,参数,笔数,全样本胜率%,IS胜率%,OOS胜率%,组合复利%,组合MaxDD%,跌停顺延,满仓跳过\n';
+      const body = rows.map((r) => [r.timeStr, r.version, r.routeLabel, r.poolLabel, r.topK, 'T+' + r.horizon, `"${r.optLabel}"`, r.n, r.fullWr.toFixed(2), r.isWr.toFixed(2), r.oosWr.toFixed(2), r.portRet.toFixed(2), r.portDd.toFixed(2), r.carryCount, r.skippedFull].join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `quant_experiments_v18_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      return;
+    }
+    if (e.target.closest('#btnV18ExpClear')) {
+      if (confirm('确认清空全部 IndexedDB 回测实验台账？')) {
+        await clearExperimentRecords();
+      }
+      return;
+    }
+  });
+
+  ['slCode', 'slBuyPx', 'slSellPx', 'slQty', 'slStrategy'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => {
+        evaluatePreTradeGate({
+          code: document.getElementById('slCode')?.value,
+          name: document.getElementById('slName')?.value,
+          strategy: document.getElementById('slStrategy')?.value,
+          buyPx: document.getElementById('slBuyPx')?.value,
+          sellPx: document.getElementById('slSellPx')?.value,
+          qty: document.getElementById('slQty')?.value
+        });
+      });
+      el.addEventListener('change', () => {
+        evaluatePreTradeGate({
+          code: document.getElementById('slCode')?.value,
+          name: document.getElementById('slName')?.value,
+          strategy: document.getElementById('slStrategy')?.value,
+          buyPx: document.getElementById('slBuyPx')?.value,
+          sellPx: document.getElementById('slSellPx')?.value,
+          qty: document.getElementById('slQty')?.value
+        });
+      });
+    }
+  });
+
+  // Boot sequence
+  runSchemaMigration();
+  setTimeout(() => {
+    computeArbitratedPositions();
+    checkStaticCsvStaleness();
+    renderExperimentLedger();
+    try {
+      const rawL = localStorage.getItem('a_share_clean_public_v17_2_sig_ledger') || localStorage.getItem('a_share_v172_sig_ledger_v1') || '[]';
+      const arr = JSON.parse(rawL);
+      renderDriftTable((Array.isArray(arr) ? arr : []).filter((t) => t.sellPx > 0 && t.buyPx > 0 && t.qty > 0));
+    } catch (e) {}
+    setInterval(computeArbitratedPositions, 2500);
+  }, 900);
+})();
+</script>
+
+<!-- build: v18.3-clean-anti-flicker-dwell-and-tail-latch -->
 </html>
